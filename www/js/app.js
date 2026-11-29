@@ -19,17 +19,22 @@ let shownAt = 0;       // Zeitpunkt des letzten Bildschirmwechsels
 /* Schnelles Doppeltippen soll nicht auf dem nächsten Bildschirm landen –
    etwa die Stimme der nächsten Person abgeben oder eine Karte überspringen. */
 const GUARD_MS = window.__SNEAKPLAY_TEST__ ? 0 : 400;
-const GUARDED = ["next", "secretOpen", "secretCast", "reveal", "finish", "again", "bombGo", "showWord", "exGo", "exNext", "exEndTurn"];
+const GUARDED = ["next", "secretOpen", "secretCast", "reveal", "finish", "again", "bombGo", "showWord", "exGo", "exNext", "exEndTurn",
+  "pairsOut", "pairsIn", "pairsCheck", "pairsNext", "postOpen", "postDone", "postMore"];
 
 const DEF_IMP = { cats: ["food", "everyday", "animals"], imps: 1, clueless: false, hint: "cat", timer: 0, vote: "group" };
 const DEF_MIS = { timer: 5, vote: "group" };
 const DEF_EXP = { decks: ["ex_everyday", "ex_animals", "ex_food"], time: 60, rounds: 3, penalty: true };
 const DEF_BOMB = { len: "mid", src: "general", teams: false };
+const DEF_PAIRS = { decks: ["pm_animals", "pm_actions"], seekers: 1 };
+const DEF_POST = { cats: ["animals", "food", "everyday"], start: "app", time: 60 };
 /* Bereiche: „Freizeit“ und „Schule“ haben getrennte Auswahl und Vorgaben */
-const DEF_SCHOOL = { imp: { cats: ["m_numbers", "m_space", "m_measures"] }, exp: { decks: ["m_numbers", "m_measures", "ex_school"] }, bomb: { srcs: ["math", "general"] } };
+const DEF_SCHOOL = { imp: { cats: ["m_numbers", "m_space", "m_measures"] }, exp: { decks: ["m_numbers", "m_measures", "ex_school"] }, bomb: { srcs: ["math", "general"] },
+  pairs: { decks: ["mp_fractions", "mp_terms", "mp_geo"] }, post: { cats: ["m_space", "m_measures", "ex_school"] } };
 /* Schulstapel: Mathe in beiden Sprachen, Deutsch und Englisch nur in der deutschen Fassung */
-function isSubject(id) { return DECK_MATH.includes(id) || EQUIV_DECKS.includes(id) || DECK_GERMAN.includes(id) || DECK_ENGLISH.includes(id); }
-function subjectDecks(list) { return list.filter(id => DECKS[LANG][id]); }
+const PAIR_SUBJECTS = PAIR_MATH.concat(PAIR_GERMAN, PAIR_ENGLISH);
+function isSubject(id) { return DECK_MATH.includes(id) || EQUIV_DECKS.includes(id) || DECK_GERMAN.includes(id) || DECK_ENGLISH.includes(id) || PAIR_SUBJECTS.includes(id); }
+function subjectDecks(list) { return list.filter(id => DECKS[LANG][id] || PAIRS[LANG][id]); }
 const BOMB_SRCS = ["general", "math", "german", "english"];
 function bombSrcs() {
   const o = opts("bomb", DEF_BOMB);
@@ -96,7 +101,7 @@ function show(html, opt = {}) {
 function redraw() { if (current.redraw) current.redraw(true); }
 function goHome() {
   stopRoundTimers();
-  R = null;
+  R = null; PAD = null;
   store.remove("resume");
   keepAwake(false);
   screenHome();
@@ -135,6 +140,12 @@ function resumeRound(sv) {
   if (R.mode === "bomb") {
     if (R.state === "running" || R.state === "paused") R.state = "ready";
     screenBomb(); return;
+  }
+  if (R.mode === "pairs") { screenPairs(); return; }
+  if (R.mode === "post") {
+    /* Ein angefangener Schritt beginnt neu – die Person sieht ihre Vorlage noch einmal */
+    if (R.state === "step") R.state = "pass";
+    screenPost(); return;
   }
   if (scr === "pass") screenPass();
   else if (scr === "vote") screenVote();
@@ -270,6 +281,7 @@ function deckName(id) {
   if (id.startsWith("u:")) { const l = lists().find(x => "u:" + x.id === id); return l ? l.name : ""; }
   if (DECKS[LANG][id]) return DECKS[LANG][id].name;
   if (EQUIV[LANG][id]) return EQUIV[LANG][id].name;
+  if (PAIRS[LANG][id]) return PAIRS[LANG][id].name;
   return CONTENT[LANG].cats[id] ? CONTENT[LANG].cats[id].name : "";
 }
 function deckIcon(id) { return id.startsWith("u:") ? "✏️" : (DECK_ICON[id] || CAT_ICON[id] || "•"); }
@@ -278,7 +290,7 @@ function deckIcon(id) { return id.startsWith("u:") ? "✏️" : (DECK_ICON[id] |
    sichtbar sind (z. B. keine Deutsch-Karten in der englischen Fassung) */
 function shownIds(ids) {
   const L = lists();
-  return ids.filter(id => (isSchool() || !isSubject(id)) && (id.startsWith("u:") ? L.some(x => "u:" + x.id === id) : !!(EQUIV[LANG][id] || DECKS[LANG][id] || CONTENT[LANG].cats[id])));
+  return ids.filter(id => (isSchool() || !isSubject(id)) && (id.startsWith("u:") ? L.some(x => "u:" + x.id === id) : !!(EQUIV[LANG][id] || DECKS[LANG][id] || PAIRS[LANG][id] || CONTENT[LANG].cats[id])));
 }
 function imposterPool(cats) {
   const o = cats || opts("imp", DEF_IMP).cats, L = lists(), pool = [], lv = level();
@@ -312,6 +324,27 @@ function explainPool(decks) {
   });
   return pool;
 }
+/* Menschen-Paare: Paare aus den gewählten Stapeln. Eigene Karten: „Begriff:
+   Partner“ (genau ein Wort nach dem Doppelpunkt) ergibt zwei Hälften, sonst
+   bekommen beide denselben Begriff. */
+function pairsPool(decks) {
+  const o = decks || opts("pairs", DEF_PAIRS).decks, L = lists(), pool = [], lv = level(), seen = new Set();
+  const add = x => { const k = (x.a + "|" + x.b).toLowerCase(); if (!seen.has(k)) { seen.add(k); pool.push(x); } };
+  o.filter(id => isSchool() || !isSubject(id)).forEach(id => {
+    if (id.startsWith("u:")) {
+      const l = L.find(x => "u:" + x.id === id);
+      if (l) l.cards.forEach(c => add(c.f.length === 1 ? { deck: id, a: c.w, b: c.f[0], same: false } : { deck: id, a: c.w, b: c.w, same: true }));
+    } else if (PAIRS[LANG][id]) {
+      const d = PAIRS[LANG][id];
+      d.pairs.filter(x => levelOk(x.lv, lv)).forEach(x => add(Object.assign({ deck: id, same: d.same }, x)));
+    }
+  });
+  return pool;
+}
+/* Zwei Sucher erst ab 6 Personen */
+function pairsSeekers() { return opts("pairs", DEF_PAIRS).seekers === 2 && players().length >= minPairsPlayers(2) ? 2 : 1; }
+/* Kritzel-Post: Startbegriffe aus den Kategorien (ohne Zahlen-Hochstapler) */
+function postPool(cats) { return imposterPool(cats || opts("post", DEF_POST).cats).filter(x => !x.equiv); }
 function bombPool() {
   const src = isSchool() ? bombSrcs() : ["general"], lv = level();
   const byLv = list => list.filter(([, l]) => levelOk(l, lv)).map(([p]) => p);
@@ -331,24 +364,23 @@ function whyNot(m) {
   if (m === "imposter" && imposterPool().length < 2) return t(shownIds(opts("imp", DEF_IMP).cats).length ? "why.level" : "why.cats");
   if (m === "explain" && explainPool().length < 5) return t("why.decks");
   if (m === "bomb" && bombPool().length < 1) return t("why.cats");
+  if (m === "pairs" && pairsPool().length < Math.floor((players().length - pairsSeekers()) / 2)) return t(shownIds(opts("pairs", DEF_PAIRS).decks).length ? "why.pairs" : "why.cats");
+  if (m === "post" && opts("post", DEF_POST).start !== "self" && postPool().length < 1) return t(shownIds(opts("post", DEF_POST).cats).length ? "why.level" : "why.cats");
   return "";
 }
 function chip(id, on, act, label) {
   return `<button type="button" class="chip" role="checkbox" aria-checked="${on}" data-act="${act}" data-v="${esc(id)}">${deckIcon(id)} ${esc(label)}</button>`;
 }
-function customChips(sel, act, needForbidden) {
-  return lists().map(l => {
-    const n = needForbidden ? l.cards.length : l.cards.length;
-    return chip("u:" + l.id, sel.includes("u:" + l.id), act, l.name + " (" + n + ")");
-  }).join("") + `<button type="button" class="chip new" data-act="lists">＋ ${esc(t("lists.manage"))}</button>`;
+function customChips(sel, act) {
+  return lists().map(l => chip("u:" + l.id, sel.includes("u:" + l.id), act, l.name + " (" + l.cards.length + ")")).join("") + `<button type="button" class="chip new" data-act="lists">＋ ${esc(t("lists.manage"))}</button>`;
 }
-function catSections(sel, act, general, math) {
+function catSections(sel, act, general, math, subj = {}) {
   const chips = ids => `<div class="chips">${ids.map(id => chip(id, sel.includes(id), act, deckName(id))).join("")}</div>`;
-  const de = subjectDecks(DECK_GERMAN), en = subjectDecks(DECK_ENGLISH);
+  const de = subjectDecks(subj.german || DECK_GERMAN), en = subjectDecks(subj.english || DECK_ENGLISH);
   if (isSchool()) return `<section class="card"><h2>${esc(t("cats.title"))}</h2>
     <div class="grp">${esc(t("cats.math"))}</div>${chips(math)}
     ${de.length ? `<div class="grp">${esc(t("cats.german"))}</div>${chips(de)}` : ""}
-    ${en.length ? `<div class="grp">${esc(t("cats.english"))}</div>${chips(en)}<p class="muted small" style="margin:6px 0 0">${esc(t("cats.english.hint"))}</p>` : ""}
+    ${en.length ? `<div class="grp">${esc(t("cats.english"))}</div>${chips(en)}${subj.german ? "" : `<p class="muted small" style="margin:6px 0 0">${esc(t("cats.english.hint"))}</p>`}` : ""}
     ${levelSeg()}
     <div class="grp">${esc(t("cats.more"))}</div>${chips(general)}
     <div class="grp">${esc(t("cats.own"))}</div><div class="chips">${customChips(sel, act)}</div>
@@ -395,6 +427,25 @@ function modeOptions(m, n) {
         ${seg(t("opt.exRounds"), [[1, "1"], [2, "2"], [3, "3"], [5, "5"]], o.rounds, "exRounds")}</div>
       <div class="opt"><div class="lbl"><b>${esc(t("opt.penalty"))}</b><small>${esc(t("opt.penalty.hint"))}</small></div>
         ${sw(t("opt.penalty"), o.penalty, "penalty")}</div>
+    </section>`;
+  }
+  if (m === "pairs") {
+    const o = opts("pairs", DEF_PAIRS), two = minPairsPlayers(2);
+    return catSections(o.decks, "pdeck", PAIR_FREE, PAIR_MATH, { german: PAIR_GERMAN, english: PAIR_ENGLISH }) + `
+    <section class="card"><h2>${esc(t("opts.title"))}</h2>
+      <div class="opt col"><div class="lbl"><b>${esc(t("opt.seekers"))}</b><small>${esc(t("opt.seekers.hint", { n: two }))}</small></div>
+        ${seg(t("opt.seekers"), [[1, t("opt.seekers.1")], [2, t("opt.seekers.2")]], pairsSeekers(), "seekers", v => v === 2 && n < two)}</div>
+      <p class="muted small" style="margin-bottom:0">${esc(t("opt.pairsOwn"))}</p>
+    </section>`;
+  }
+  if (m === "post") {
+    const o = opts("post", DEF_POST);
+    return (o.start === "self" ? "" : catSections(o.cats, "postCat", isSchool() ? ["ex_school"].concat(CAT_ORDER) : CAT_ORDER, DECK_MATH)) + `
+    <section class="card"><h2>${esc(t("opts.title"))}</h2>
+      <div class="opt col"><div class="lbl"><b>${esc(t("opt.postStart"))}</b><small>${esc(t(o.start === "self" ? "opt.postStart.self" : "opt.postStart.app"))}</small></div>
+        ${seg(t("opt.postStart"), [["app", t("opt.postStart.app.s")], ["self", t("opt.postStart.self.s")]], o.start, "postStart")}</div>
+      <div class="opt col"><div class="lbl"><b>${esc(t("opt.postTime"))}</b><small>${esc(t("opt.postTime.hint"))}</small></div>
+        ${seg(t("opt.postTime"), [[0, t("opt.off")], [45, "45 s"], [60, "60 s"], [90, "90 s"]], o.time, "postTime")}</div>
     </section>`;
   }
   const o = opts("bomb", DEF_BOMB);
@@ -452,6 +503,7 @@ function screenHome(keep) {
   const m = mode(), teamMode = usesTeams(m), n = players().length;
   const why = whyNot(m);
   const first = !store.get("seenRules", false);
+  shop.homePro = isPro();
   show(`<div class="homebar">${langSwitch()}<span class="hbtns"><button type="button" class="iconbtn" data-act="help" aria-label="${esc(t("help.title"))}">❓</button><button type="button" class="iconbtn" data-act="settings" aria-label="${esc(t("set.title"))}">⚙️</button></span></div>
   <section class="hero"><img src="icon-192.png" alt="" width="76" height="76"><h1>SneakPlay</h1><p>${esc(isSchool() ? t("home.tagline.school") : t("home.tagline"))}</p></section>
   ${world() || school() ? worldSwitch() : `<section class="card worldpick"><h2>${esc(t("world.ask"))}</h2>
@@ -518,7 +570,8 @@ function startPractice(m) {
 }
 function practicePlayers(m) {
   const P = players();
-  return P.length >= Math.max(3, MIN_PLAYERS[m]) ? P : range(4).map(i => t("players.default", { n: i + 1 }));
+  const need = Math.max(3, MIN_PLAYERS[m]);
+  return P.length >= need ? P : range(Math.max(4, need)).map(i => t("players.default", { n: i + 1 }));
 }
 function beginRound(m, practice = false) {
   unlockAudio();
@@ -562,6 +615,38 @@ function beginRound(m, practice = false) {
       pts: T.map(() => 0), turn: 0, state: "ready", log: [], card: null, seenGame: new Set(), best: { pts: -99, team: -1 }, learn: [] };
     screenExplain();
     return;
+  } else if (m === "pairs") {
+    const n = P.length, base = isSchool() ? DEF_SCHOOL.pairs.decks : DEF_PAIRS.decks;
+    const lastNames = practice ? [] : store.get("pairs.last", []);
+    const seekers = pickSeekers(n, practice ? 1 : pairsSeekers(), P.map((p, i) => (Array.isArray(lastNames) && lastNames.includes(p) ? i : -1)).filter(i => i >= 0));
+    const np = Math.floor((n - seekers.length) / 2);
+    let pool = pairsPool(practice ? base : null);
+    if (pool.length < np) pool = pairsPool(base);
+    if (pool.length < np) pool = pairsPool(DEF_PAIRS.decks);
+    const ps = practice ? { items: pool.slice(0, np) } : pickManyFresh(pool, x => LANG + "|" + x.deck + "|" + x.a + "|" + x.b, store.get("used.pairs", []), np);
+    if (!practice) { store.set("used.pairs", ps.used); store.set("pairs.last", seekers.map(i => P[i])); }
+    const deal = dealPairs(n, seekers, ps.items);
+    R = { mode: m, practice, P, lang: LANG, seekers, card: deal.card, pairs: deal.pairs, order: range(n).filter(i => !seekers.includes(i)),
+      step: 0, state: "out", turn: 0, pick: [], found: {}, misses: {}, foundBy: {}, last: null, gaveUp: false };
+    screenPairs();
+    return;
+  } else if (m === "post") {
+    const o = practice ? Object.assign({}, DEF_POST, { start: "app", time: 0 }) : opts("post", DEF_POST);
+    const n = P.length, s0 = practice ? 0 : rnd(n), order = range(n).map(k => (s0 + k) % n);
+    let item = null;
+    if (o.start !== "self") {
+      const base = isSchool() ? DEF_SCHOOL.post.cats : DEF_POST.cats;
+      let pool = postPool(practice ? base : null);
+      if (!pool.length) pool = postPool(base);
+      if (!pool.length) pool = postPool(DEF_POST.cats);
+      const r = practice ? { item: pool[0] } : pickFresh(pool, x => LANG + "|" + x.cat + "|" + x.word, store.get("used.post", []));
+      if (!practice) store.set("used.post", r.used);
+      item = r.item;
+    }
+    R = { mode: m, practice, P, lang: LANG, start: ["app", "self"].includes(o.start) ? o.start : "app", word: item ? item.word : "", cat: item ? item.name : "", icon: item ? item.icon : "",
+      time: [0, 45, 60, 90].includes(o.time) ? o.time : 60, steps: postSteps(order, o.start), si: 0, state: "pass", shown: 1, judged: {} };
+    screenPost();
+    return;
   } else {
     const o = practice ? { len: "short", teams: false } : opts("bomb", DEF_BOMB), teamMode = o.teams;
     R = { mode: m, practice, pi: 0, P: teamMode ? teams() : P, teamMode, lang: LANG, len: o.len,
@@ -576,7 +661,16 @@ function beginRound(m, practice = false) {
 /* =====================================================================
    Karten weiterreichen (Hold-to-Reveal)
    ===================================================================== */
+function pairCardHTML(i) {
+  const c = R.card[i];
+  if (!c || c.joker) return `<div class="k">${esc(t("card.pairs"))}</div><div class="w clue">🤷 ${esc(t("card.joker"))}</div><small class="muted">${esc(t("card.joker.text"))}</small>`;
+  const x = R.pairs[c.p];
+  if (!x.same) return `<div class="k">${esc(t("card.pairs"))}</div><div class="w">${esc(c.side ? x.b : x.a)}</div><small class="muted">${esc(t("card.pairs.half"))}</small>`;
+  return `<div class="k">${esc(t("card.pairs"))}</div>${x.e ? `<div class="e-big" aria-hidden="true">${esc(x.e)}</div>` : ""}<div class="w">${esc(x.a)}</div>
+    ${x.how ? `<div class="m gold">${esc(x.how)}</div>` : ""}<small class="muted">${esc(t(x.how ? "card.pairs.act" : "card.pairs.say"))}</small>`;
+}
 function secretHTML(i) {
+  if (R.mode === "pairs") return pairCardHTML(i);
   if (R.mode === "imposter") {
     const r = R.role[i];
     const imps = R.role.filter(x => x === "imp").length;
@@ -596,17 +690,20 @@ function secretHTML(i) {
   if (i === R.none) return topic + `<div class="k" style="margin-top:14px">${esc(t("card.mission"))}</div><div class="w imp">${esc(t("card.none"))}</div><small class="muted">${esc(t("card.none.text"))}</small>`;
   return topic + `<div class="k" style="margin-top:14px">${esc(t("card.secretMission"))}</div><div class="m gold">${esc(R.ms[i])}</div>`;
 }
+/* Wer bekommt eine Karte? Bei Menschen-Paaren nur die Personen ohne Sucher */
+function passCount() { return R.order ? R.order.length : R.P.length; }
+function passWho(k) { return R.order ? R.order[k] : k; }
 function screenPass() {
-  const i = R.step, n = R.P.length, last = i === n - 1;
+  const k = R.step, n = passCount(), i = passWho(k), last = k === n - 1;
   show(`${topbar()}
-  <div class="center pop"><div class="step">${esc(t("pass.card", { i: i + 1, n }))}</div><div class="passto">${esc(t("pass.give"))}</div><div class="who">${esc(R.P[i])}</div></div>
+  <div class="center pop"><div class="step">${esc(t("pass.card", { i: k + 1, n }))}</div><div class="passto">${esc(t("pass.give"))}</div><div class="who">${esc(R.P[i])}</div></div>
   <div class="hold" id="hold" role="button" tabindex="0" aria-label="${esc(t("pass.holdAria"))}">
     <div class="cover"><div class="fp" aria-hidden="true">👆</div><p>${esc(t("pass.hold"))}</p><small class="muted" style="margin-top:6px">${esc(t("pass.release"))}</small></div>
     <div class="secret" id="secret" aria-live="polite"></div>
   </div>
-  <button type="button" class="btn primary big" id="nextBtn" data-act="next" disabled>${esc(last ? t("pass.allDone") : t("pass.next", { name: R.P[i + 1] }))}</button>
+  <button type="button" class="btn primary big" id="nextBtn" data-act="next" disabled>${esc(last ? t("pass.allDone") : t("pass.next", { name: R.P[passWho(k + 1)] }))}</button>
   <p class="muted small center">${esc(t("pass.nextHint"))}</p>
-  ${i === 0 ? coach("pass") : ""}`, { name: "pass", redraw: screenPass, round: true });
+  ${k === 0 ? coach("pass") : ""}`, { name: "pass", redraw: screenPass, round: true });
   const hold = document.getElementById("hold"), sec = document.getElementById("secret"), nb = document.getElementById("nextBtn");
   fitHold(hold, nb);
   let showing = false;
@@ -700,6 +797,7 @@ function toggleTimer() {
   else { TIMER.start(); b.textContent = "⏸ " + t("timer.pause"); }
 }
 function screenPlay() {
+  if (R.mode === "pairs") { R.state = "mix"; screenPairs(); return; }
   if (R.mode === "imposter") {
     const n = R.P.length, s = R.starter, order = range(n).map(k => R.P[(s + k) % n]);
     show(`${topbar()}${coach(R.equiv ? "playEquiv" : "playImp")}<div class="card center pop"><div class="step">${esc(t("play.imp.step"))}</div><div class="big-h">${esc(t("play.imp.starts", { name: R.P[s] }))}</div>
@@ -824,6 +922,8 @@ function finishRound() {
   let r;
   if (R.mode === "imposter") r = scoreImposter({ role: R.role, accused: R.accused, judged: R.judged, votes: R.votes });
   else if (R.mode === "missions") r = scoreMissions({ n: R.P.length, none: R.none, accused: R.accused, res: R.res, votes: R.votes });
+  else if (R.mode === "pairs") r = scorePairs({ n: R.P.length, seekers: R.seekers, found: R.found, misses: R.misses, total: R.pairs.length, card: R.card, gaveUp: R.gaveUp });
+  else if (R.mode === "post") r = scorePost({ n: R.P.length, steps: R.steps, judged: R.judged });
   else r = scoreBomb(R.P.length, R.loser);
   if (!R.practice) {
     const key = R.teamMode ? "teamScores" : "scores", S = scores(key);
@@ -1067,6 +1167,299 @@ function bombExplode() {
 }
 
 /* =====================================================================
+   Menschen-Paare
+   ===================================================================== */
+function curSeeker() { return R.seekers[R.turn % R.seekers.length]; }
+function pairsFound() { return Object.keys(R.foundBy).length; }
+function pairsInfo() {
+  const two = R.seekers.length > 1;
+  return `<div class="tscore">${two ? R.seekers.map(i => `<span class="${i === curSeeker() ? "cur" : ""}">${esc(R.P[i])} <b>${R.found[i] || 0}</b></span>`).join("") : ""}
+    <span>${esc(t("pairs.progress", { i: pairsFound(), n: R.pairs.length }))}</span><span>${esc(t("pairs.misses", { n: R.seekers.reduce((s, i) => s + (R.misses[i] || 0), 0) }))}</span></div>`;
+}
+function pairText(x) { return x.same ? (x.e ? x.e + " " : "") + x.a : x.a + " ↔ " + x.b; }
+function screenPairs(keep) {
+  const st = R.state, two = R.seekers.length > 1, opt = { name: "pairs", redraw: screenPairs, round: true, keepScroll: keep };
+  if (st === "pass") { screenPass(); return; }
+  if (st === "out") {
+    show(`${topbar()}${coach("pairsOut")}<div class="card center pop"><div class="e-big" aria-hidden="true">🚪</div><div class="step">${esc(t(two ? "pairs.seekers" : "pairs.seeker"))}</div>
+      <div class="who">${esc(R.seekers.map(i => R.P[i]).join(" & "))}</div><p>${esc(t(two ? "pairs.out.text2" : "pairs.out.text"))}</p>
+      <p class="muted" style="margin-bottom:0">${esc(t("pairs.out.cards", { n: R.order.length }))}</p></div>
+      <button type="button" class="btn primary big" data-act="pairsOut">${esc(t("pairs.out.go"))}</button>`, opt);
+    return;
+  }
+  if (st === "mix") {
+    show(`${topbar()}${coach("pairsMix")}<div class="card center pop"><div class="e-big" aria-hidden="true">🔀</div><div class="big-h">${esc(t("pairs.mix"))}</div>
+      <p>${esc(t("pairs.mix.text"))}</p></div>
+      <button type="button" class="btn primary big" data-act="pairsIn">${esc(t(two ? "pairs.in2" : "pairs.in", { name: R.P[R.seekers[0]] }))}</button>`, opt);
+    return;
+  }
+  if (st === "show") {
+    const [i, j] = R.pick;
+    show(`${topbar()}<div class="card center pop"><div class="step">${esc(t("pairs.show.step"))}</div><div class="big-h">${esc(R.P[i])} & ${esc(R.P[j])}</div>
+      <p>${esc(t("pairs.show.text"))}</p></div>
+      <button type="button" class="btn primary big" data-act="pairsCheck">${esc(t("pairs.check"))}</button>
+      <button type="button" class="btn wide" data-act="pairsUndo">${esc(t("pairs.repick"))}</button>`, opt);
+    return;
+  }
+  if (st === "result") {
+    const L = R.last, done = pairsFound() >= R.pairs.length;
+    const jk = [L.i, L.j].filter(x => R.card[x] && R.card[x].joker);
+    const head = L.hit
+      ? `<div class="e-big" aria-hidden="true">🎉</div><div class="big-h">${esc(t("pairs.hit"))}</div><div class="reveal-word">${esc(pairText(R.pairs[R.card[L.i].p]))}</div>`
+      : `<div class="e-big" aria-hidden="true">🙈</div><div class="big-h">${esc(t("pairs.miss"))}</div>${jk.length ? `<p>${esc(t("pairs.joker", { name: R.P[jk[0]] }))}</p>` : `<p>${esc(t("pairs.miss.text"))}</p>`}`;
+    const next = done ? "" : two ? `<p class="muted" style="margin-bottom:0">${esc(t(L.hit ? "pairs.again" : "pairs.turn", { name: R.P[curSeeker()] }))}</p>` : "";
+    show(`${topbar()}<div class="card center pop">${head}${next}</div>
+      <button type="button" class="btn primary big" data-act="pairsNext">${esc(t(done ? "res.toAwards" : "pairs.next"))}</button>`, opt);
+    return;
+  }
+  /* Spielfeld: alle Personen mit Karte */
+  const left = R.order.filter(i => !(R.card[i] && !R.card[i].joker && R.foundBy[R.card[i].p] != null));
+  show(`${topbar()}${coach("pairsBoard")}<div class="center"><div class="step">${esc(t(two ? "pairs.turnOf" : "pairs.board", { name: R.P[curSeeker()] }))}</div>
+      <div class="big-h">${esc(t("pairs.pick"))}</div></div>${pairsInfo()}
+    <div class="grid" role="group" aria-label="${esc(t("pairs.pick"))}">${R.order.map(i => {
+      const c = R.card[i], f = c && !c.joker && R.foundBy[c.p] != null;
+      return `<button type="button" class="pbtn${f ? " found" : ""}" aria-pressed="${R.pick.includes(i)}" data-act="pairsPick" data-v="${i}"${f ? " disabled" : ""}>${f ? "✓ " : ""}${esc(R.P[i])}</button>`;
+    }).join("")}</div>
+    <p class="muted small center">${esc(t(left.length > 1 ? "pairs.pick.hint" : "pairs.pick.last"))}</p>
+    <button type="button" class="link" data-act="pairsGiveUp">${esc(t("pairs.giveUp"))}</button>`, opt);
+}
+function pairsPick(v) {
+  const i = +v, c = R.card[i];
+  if (R.state !== "board" || !R.order.includes(i) || (c && !c.joker && R.foundBy[c.p] != null)) return;
+  const now = performance.now();
+  if (R.pick.includes(i) && now - (R.pickAt || 0) < Math.min(GUARD_MS, 350)) return;   // Doppeltipp wählt nicht gleich wieder ab
+  R.pickAt = now;
+  R.pick = R.pick.includes(i) ? R.pick.filter(x => x !== i) : R.pick.concat(i).slice(-2);
+  sfx("tap");
+  if (R.pick.length === 2) { R.state = "show"; screenPairs(); return; }
+  screenPairs(true);
+}
+function pairsCheck() {
+  if (R.state !== "show" || R.pick.length !== 2) return;
+  const [i, j] = R.pick, s = curSeeker(), hit = isPair(R.card, i, j);
+  R.last = { i, j, hit };
+  if (hit) { R.foundBy[R.card[i].p] = s; R.found[s] = (R.found[s] || 0) + 1; sfx("ok"); vibrate(30); }
+  else { R.misses[s] = (R.misses[s] || 0) + 1; R.turn++; sfx("bad"); vibrate(60); }
+  R.pick = []; R.state = "result";
+  screenPairs();
+}
+function pairsNext() {
+  if (pairsFound() >= R.pairs.length) { finishRound(); return; }
+  R.state = "board"; screenPairs();
+}
+
+/* =====================================================================
+   Kritzel-Post
+   ===================================================================== */
+const POST_COLORS = ["#1F1640", "#E23D74", "#2F6FDE", "#139E66", "#F5B400", "#8A5A2B"];
+const POST_SIZES = [7, 18];
+let PAD = null;      // Zeichenfläche des aktuellen Schritts
+/* Zeichnung in eine Fläche malen (immer auf weißem Papier, auch im dunklen Design) */
+function bodyZoom() { return Number(document.body.style.zoom) || 1; }
+function sizeCanvas(cv) {
+  const w = Math.max(1, Math.round((cv.clientWidth || 300) * bodyZoom() * Math.min(2, window.devicePixelRatio || 1)));
+  if (cv.width !== w) { cv.width = w; cv.height = Math.round(w * POST_H / POST_W); }
+  return cv.getContext("2d");
+}
+function strokeStyle(cx, st, sc) {
+  cx.strokeStyle = cx.fillStyle = POST_COLORS[st.c] || POST_COLORS[0];
+  cx.lineWidth = (POST_SIZES[st.w] || POST_SIZES[0]) * sc;
+  cx.lineCap = "round"; cx.lineJoin = "round";
+}
+function paintDot(cx, st, x, y, sc) { cx.beginPath(); cx.arc(x * sc, y * sc, (POST_SIZES[st.w] || POST_SIZES[0]) * sc / 2, 0, Math.PI * 2); cx.fill(); }
+function drawStrokes(cv, strokes) {
+  const cx = sizeCanvas(cv), sc = cv.width / POST_W;
+  cx.fillStyle = "#FFFFFF"; cx.fillRect(0, 0, cv.width, cv.height);
+  (strokes || []).forEach(st => {
+    const p = st.p;
+    if (!p || p.length < 2) return;
+    strokeStyle(cx, st, sc);
+    if (p.length === 2) { paintDot(cx, st, p[0], p[1], sc); return; }
+    cx.beginPath(); cx.moveTo(p[0] * sc, p[1] * sc);
+    for (let k = 2; k < p.length; k += 2) cx.lineTo(p[k] * sc, p[k + 1] * sc);
+    cx.stroke();
+  });
+}
+function postPrompt(k) { return k === 0 ? R.word : (R.steps[k - 1].text || ""); }
+function postTools() {
+  return `<div class="tools" role="toolbar" aria-label="${esc(t("post.tools"))}">${POST_COLORS.map((c, k) => `<button type="button" class="dotbtn" data-act="postColor" data-v="${k}" aria-pressed="${k === 0}" aria-label="${esc(t("post.color", { n: k + 1 }))}" style="background:${c}"></button>`).join("")}
+    <button type="button" class="toolbtn" data-act="postSize" aria-pressed="false" aria-label="${esc(t("post.thick"))}">✒️</button>
+    <button type="button" class="toolbtn" data-act="postUndo" aria-label="${esc(t("post.undo"))}">↶</button>
+    <button type="button" class="toolbtn" data-act="postClear" aria-label="${esc(t("post.clear"))}">🗑</button></div>`;
+}
+function screenPost(keep) {
+  const st = R.state, n = R.steps.length, opt = { name: "post", redraw: screenPost, round: true, keepScroll: keep };
+  if (st === "pass") {
+    const k = R.si, s = R.steps[k];
+    show(`${topbar()}${k === 0 ? coach("postPass") : ""}<div class="center pop"><div class="step">${esc(t("post.step", { i: k + 1, n }))}</div>
+      <div class="passto">${esc(t("pass.give"))}</div><div class="who">${esc(R.P[s.who])}</div>
+      <p class="muted">${esc(t("post.task." + s.type))}</p></div>
+      <button type="button" class="btn primary big" data-act="postOpen">${esc(t("post.iam", { name: R.P[s.who] }))}</button>
+      <p class="muted small center">${esc(t("post.secret"))}</p>`, opt);
+    return;
+  }
+  if (st === "step") {
+    const k = R.si, s = R.steps[k];
+    if (s.type === "draw") {
+      show(`${topbar()}${k <= 1 ? coach("postDraw") : ""}<div class="drawhead"><div class="k">${esc(t("post.draw"))}</div><div class="m gold">${esc(postPrompt(k))}</div></div>
+        <canvas id="postPad" class="paper" aria-label="${esc(t("post.pad"))}"></canvas>
+        ${postTools()}
+        ${R.time ? `<div class="ptimer" id="timer"><div class="tbar"><i id="tbar"></i></div><span id="tval">${fmtTime(R.time)}</span><button type="button" class="x" data-act="ttoggle" id="tbtn">⏸ ${esc(t("timer.pause"))}</button></div>` : ""}
+        <button type="button" class="btn primary big" data-act="postDone" id="postDoneBtn" disabled>${esc(t("post.done"))}</button>
+        <p class="muted small center" style="margin-top:0">${esc(t("post.draw.rule"))}</p>`, opt);
+      initPad(s);
+      return;
+    }
+    const prev = k > 0 ? R.steps[k - 1] : null;
+    show(`${topbar()}${s.type === "guess" && k <= 2 ? coach("postGuess") : ""}
+      ${s.type === "guess" ? `<div class="drawhead"><div class="k">${esc(t("post.guess"))}</div></div><canvas id="postView" class="paper" aria-label="${esc(t("post.drawingOf", { name: R.P[prev.who] }))}"></canvas>`
+        : `<div class="card"><div class="big-h">${esc(t("post.write"))}</div><p class="muted" style="margin-bottom:0">${esc(t("post.write.hint"))}</p></div>`}
+      <input type="text" id="postIn" maxlength="60" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="${esc(t(s.type === "guess" ? "post.guess.ph" : "post.write.ph"))}" aria-label="${esc(t(s.type === "guess" ? "post.guess" : "post.write"))}" style="margin:4px 0 6px">
+      <button type="button" class="btn primary big" data-act="postDone" id="postDoneBtn" disabled>${esc(t("post.done"))}</button>`, opt);
+    if (prev) drawStrokes(document.getElementById("postView"), prev.strokes);
+    const inp = document.getElementById("postIn"), b = document.getElementById("postDoneBtn");
+    inp.addEventListener("input", () => { b.disabled = !cleanText(inp.value, 60); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter" && !b.disabled) { e.preventDefault(); postDone(); } });
+    return;
+  }
+  /* Auflösung: Schritt für Schritt aufdecken, dann bewerten */
+  const shown = Math.min(R.shown, n), all = shown >= n, links = postLinks(R.steps);
+  const item = k => {
+    const s = R.steps[k], nm = `<b>${esc(R.P[s.who])}</b>`;
+    const pop = k === shown - 1 ? " pop" : "";
+    if (s.type === "draw") return `<div class="mcard${pop}">${nm} ${esc(t("post.r.drew"))}<canvas class="paper" data-k="${k}" aria-label="${esc(t("post.drawingOf", { name: R.P[s.who] }))}"></canvas></div>`;
+    return `<div class="mcard${pop}">${nm} ${esc(t(s.type === "write" ? "post.r.wrote" : "post.r.guessed"))}<div class="mt">${esc(s.text)}</div></div>`;
+  };
+  const lastText = [...R.steps].reverse().find(s => s.type !== "draw");
+  const full = all && R.start === "app" && lastText && sameText(lastText.text, R.word);
+  const ready = links.every(k => R.judged[k] != null);
+  show(`${topbar()}${coach("postReveal")}<div class="center pop"><div class="e-big" aria-hidden="true">📜</div><div class="big-h">${esc(t("post.reveal"))}</div></div>
+    ${R.start === "app" ? `<div class="mcard"><span class="muted">${esc(t("post.r.start"))}</span><div class="mt">${R.icon} ${esc(R.word)}</div></div>` : ""}
+    ${range(shown).map(item).join("")}
+    ${all ? `${full ? `<p class="notice center">🎯 ${esc(t("post.full"))}</p>` : ""}
+      ${links.length ? `<div class="card" style="margin-top:14px"><h2>${esc(t("post.judge"))}</h2><p class="muted small" style="margin-top:0">${esc(t("post.judge.hint"))}</p>
+        ${links.map(k => `<div class="judge"><span class="nm">${esc(t("post.link", { a: R.P[R.steps[k - 1].who], b: R.P[R.steps[k].who] }))}</span><div class="jb" role="radiogroup" aria-label="${esc(R.P[R.steps[k].who])}">
+          <button type="button" role="radio" class="ok" aria-checked="${R.judged[k] === true}" data-act="postJudge" data-v="${k}:1">✓ ${esc(t("post.yes"))}</button>
+          <button type="button" role="radio" class="bad" aria-checked="${R.judged[k] === false}" data-act="postJudge" data-v="${k}:0">✗ ${esc(t("post.no"))}</button></div></div>`).join("")}</div>` : ""}
+      <button type="button" class="btn primary big" data-act="finish"${ready ? "" : " disabled"}>${esc(t("res.toAwards"))}</button>`
+    : `<button type="button" class="btn primary big" data-act="postMore">${esc(t("post.more", { i: shown + 1, n }))}</button>`}`, opt);
+  view.querySelectorAll("canvas[data-k]").forEach(cv => drawStrokes(cv, R.steps[+cv.dataset.k].strokes));
+  if (!keep && shown > 1) { const last = view.querySelector(".mcard:last-of-type"); if (last && last.scrollIntoView) last.scrollIntoView({ block: "center" }); }
+}
+/* Zeichenfläche: Striche landen direkt im Rundenstand */
+function initPad(step) {
+  const cv = document.getElementById("postPad"), done = document.getElementById("postDoneBtn");
+  step.strokes = Array.isArray(step.strokes) ? step.strokes : [];
+  PAD = { cv, step, color: 0, size: 0, locked: false, cur: null };
+  const upd = () => { done.disabled = !(step.strokes.length || PAD.locked); };
+  PAD.redraw = () => { drawStrokes(cv, step.strokes); upd(); };
+  PAD.redraw();
+  /* Fingerposition → Zeichnungskoordinaten. Mit vergrößerter Ansicht (Tablet,
+     große Schrift) liefern manche WebViews die Maße der Fläche ungezoomt, die
+     Fingerposition aber gezoomt – dann die Maße selbst umrechnen. */
+  const pos = e => {
+    const r = cv.getBoundingClientRect(), z = bodyZoom();
+    const k = z !== 1 && Math.abs(r.width - cv.offsetWidth) < 1 ? z : 1;
+    return [(e.clientX - r.left * k) / (r.width * k) * POST_W, (e.clientY - r.top * k) / (r.height * k) * POST_H];
+  };
+  const seg = (st, x0, y0, x1, y1) => {
+    const cx = cv.getContext("2d"), sc = cv.width / POST_W;
+    strokeStyle(cx, st, sc); cx.beginPath(); cx.moveTo(x0 * sc, y0 * sc); cx.lineTo(x1 * sc, y1 * sc); cx.stroke();
+  };
+  cv.addEventListener("pointerdown", e => {
+    if (PAD.locked || e.button > 0 || PAD.cur) return;
+    e.preventDefault();
+    if (strokePoints(step.strokes) > POST_MAX_POINTS) { toast(t("post.fullPad")); return; }
+    try { cv.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
+    const st = { c: PAD.color, w: PAD.size, p: [] }, [x, y] = pos(e);
+    addPoint(st, x, y, 0);
+    step.strokes.push(st);
+    PAD.cur = { st, id: e.pointerId };
+    const cx = cv.getContext("2d"), sc = cv.width / POST_W;
+    strokeStyle(cx, st, sc); paintDot(cx, st, st.p[0], st.p[1], sc);
+    upd();
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!PAD.cur || e.pointerId !== PAD.cur.id || PAD.locked) return;
+    e.preventDefault();
+    const st = PAD.cur.st, evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    (evs.length ? evs : [e]).forEach(ev => {
+      const n = st.p.length, [x, y] = pos(ev);
+      if (addPoint(st, x, y)) seg(st, st.p[n - 2], st.p[n - 1], st.p[n], st.p[n + 1]);
+    });
+  });
+  const end = e => { if (PAD && PAD.cur && (!e || e.pointerId === PAD.cur.id)) PAD.cur = null; };
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => cv.addEventListener(ev, end));
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  if (R.time) {
+    const total = R.time * 1000;
+    let lastSec = null;
+    TIMER = new Countdown(total, {
+      onTick: left => {
+        const tv = document.getElementById("tval"), tb = document.getElementById("tbar");
+        if (!tv) return;
+        tv.textContent = fmtTime(left / 1000); tb.style.width = (left / total * 100) + "%";
+        const sec = Math.ceil(left / 1000);
+        if (TIMER && TIMER.running && sec <= 5 && sec > 0 && sec !== lastSec) sfx("warn");
+        lastSec = sec;
+      },
+      onEnd: () => {
+        if (!PAD || PAD.cv !== cv) return;
+        PAD.locked = true; PAD.cur = null; upd();
+        const box = document.getElementById("timer"); if (box) box.classList.add("done");
+        const tv = document.getElementById("tval"); if (tv) tv.textContent = t("post.timeUp");
+        const tb = document.getElementById("tbtn"); if (tb) tb.hidden = true;
+        cv.classList.add("locked");
+        sfx("gong"); vibrate(300);
+      }
+    });
+    TIMER.start();
+  }
+}
+function postTool(act, v) {
+  if (!PAD || R.state !== "step") return;
+  if (act === "color") {
+    PAD.color = Math.max(0, Math.min(POST_COLORS.length - 1, +v || 0));
+    view.querySelectorAll('[data-act="postColor"]').forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.v === PAD.color)));
+  } else if (act === "size") {
+    PAD.size = PAD.size ? 0 : 1;
+    const b = view.querySelector('[data-act="postSize"]'); if (b) b.setAttribute("aria-pressed", String(!!PAD.size));
+  } else if (act === "undo") {
+    if (PAD.locked || !PAD.step.strokes.length) return;
+    PAD.step.strokes.pop(); PAD.cur = null; PAD.redraw();
+  } else if (act === "clear") {
+    if (PAD.locked || !PAD.step.strokes.length) return;
+    const pad = PAD;
+    confirmDlg(t("post.clear.confirm"), t("post.clear"), () => { if (PAD === pad) { pad.step.strokes = []; pad.cur = null; pad.redraw(); } }, true);
+  }
+}
+function postOpen() {
+  if (R.state !== "pass") return;
+  const s = R.steps[R.si];
+  delete s.text;
+  if (s.type === "draw") s.strokes = [];
+  R.state = "step";
+  screenPost();
+}
+function postDone() {
+  if (R.state !== "step") return;
+  const s = R.steps[R.si];
+  if (s.type === "draw") {
+    if (!PAD || (!s.strokes.length && !PAD.locked)) return;
+  } else {
+    const inp = document.getElementById("postIn"), v = inp ? cleanText(inp.value, 60) : "";
+    if (!v) return;
+    s.text = v;
+  }
+  PAD = null;
+  vibrate(15); sfx("tap");
+  R.si++;
+  if (R.si >= R.steps.length) { R.state = "reveal"; R.shown = 1; sfx("reveal"); }
+  else R.state = "pass";
+  screenPost();
+}
+
+/* =====================================================================
    Spielregeln
    ===================================================================== */
 function screenRules(only, back = "home") {
@@ -1165,6 +1558,8 @@ function deleteList(id) {
     store.set("lists", lists().filter(x => x.id !== id));
     setOpt("imp", DEF_IMP, { cats: opts("imp", DEF_IMP).cats.filter(c => c !== "u:" + id) });
     setOpt("exp", DEF_EXP, { decks: opts("exp", DEF_EXP).decks.filter(c => c !== "u:" + id) });
+    setOpt("pairs", DEF_PAIRS, { decks: opts("pairs", DEF_PAIRS).decks.filter(c => c !== "u:" + id) });
+    setOpt("post", DEF_POST, { cats: opts("post", DEF_POST).cats.filter(c => c !== "u:" + id) });
     screenLists();
   }, true);
 }
@@ -1466,7 +1861,9 @@ function abortRound() {
   confirmDlg(t("round.end.confirm"), t("round.end"), () => { goHome(); }, true);
 }
 const ROUND_ACTS = ["next", "ttoggle", "tovote", "accuse", "reveal", "secretOpen", "secretSel", "secretCast", "showWord", "judge", "mopen", "mres", "finish",
-  "bombGo", "bombPause", "bombResume", "bombSkip", "bombLoser", "abort", "exGo", "exRes", "exPause", "exResume", "exFix", "exNext"];
+  "bombGo", "bombPause", "bombResume", "bombSkip", "bombLoser", "abort", "exGo", "exRes", "exPause", "exResume", "exFix", "exNext",
+  "pairsOut", "pairsIn", "pairsPick", "pairsCheck", "pairsUndo", "pairsNext", "pairsGiveUp",
+  "postOpen", "postDone", "postColor", "postSize", "postUndo", "postClear", "postMore", "postJudge"];
 const ACT = {
   lang: v => { if (v === LANG) return; setLang(v); store.set("lang", v); redraw(); },
   settings: () => screenSettings(),
@@ -1511,9 +1908,14 @@ const ACT = {
     setOpt("bomb", DEF_BOMB, { srcs: next, src: undefined }); screenHome(true);
   },
   bombTeams: () => { setOpt("bomb", DEF_BOMB, { teams: !opts("bomb", DEF_BOMB).teams }); screenHome(true); },
+  pdeck: v => { setOpt("pairs", DEF_PAIRS, { decks: toggleIn(opts("pairs", DEF_PAIRS).decks, v) }); screenHome(true); },
+  seekers: v => { setOpt("pairs", DEF_PAIRS, { seekers: +v === 2 ? 2 : 1 }); screenHome(true); },
+  postCat: v => { setOpt("post", DEF_POST, { cats: toggleIn(opts("post", DEF_POST).cats, v) }); screenHome(true); },
+  postStart: v => { setOpt("post", DEF_POST, { start: ["app", "self"].includes(v) ? v : "app" }); screenHome(true); },
+  postTime: v => { setOpt("post", DEF_POST, { time: [0, 45, 60, 90].includes(+v) ? +v : 60 }); screenHome(true); },
   start: () => startRound(),
   resetScores: () => confirmDlg(t("score.reset.confirm"), t("score.reset"), () => { store.set("scores", {}); store.set("teamScores", {}); toast(t("score.reset.done")); redraw(); }),
-  resetUsed: () => { ["used.imp", "used.topics", "used.missions", "used.bomb", "used.explain"].forEach(k => store.remove(k)); toast(t("set.resetUsed.done")); },
+  resetUsed: () => { ["used.imp", "used.topics", "used.missions", "used.bomb", "used.explain", "used.pairs", "used.post"].forEach(k => store.remove(k)); toast(t("set.resetUsed.done")); },
   wipe: () => wipeAll(),
   theme: v => { store.set("theme", v); applyTheme(); screenSettings(true); },
   sound: () => { if (toggleStore("sound", true)) { unlockAudio(); sfx("ok"); } screenSettings(true); },
@@ -1537,7 +1939,7 @@ const ACT = {
   pasteGo: () => pasteImport(),
   /* Runde */
   abort: () => abortRound(),
-  next: () => { R.step++; if (R.step < R.P.length) screenPass(); else screenPlay(); },
+  next: () => { R.step++; if (R.step < passCount()) screenPass(); else screenPlay(); },
   ttoggle: () => toggleTimer(),
   tovote: () => startVote(),
   accuse: v => { R.accused = +v; if (current.name === "tie") screenTie(true); else screenVote(true); },
@@ -1562,6 +1964,21 @@ const ACT = {
   exResume: () => { if (TIMER) { R.state = "running"; screenExplain(); TIMER.start(); } },
   exFix: v => { const [i, x] = v.split(":"); if (R.log[+i] && ["ok", "taboo", "skip"].includes(x)) R.log[+i].res = x; screenExplain(true); },
   exNext: () => exConfirm(),
+  pairsOut: () => { if (R.state === "out") { R.state = "pass"; R.step = 0; screenPass(); } },
+  pairsIn: () => { if (R.state === "mix") { R.state = "board"; screenPairs(); } },
+  pairsPick: v => pairsPick(v),
+  pairsCheck: () => pairsCheck(),
+  pairsUndo: () => { if (R.state === "show") { R.pick = []; R.state = "board"; screenPairs(); } },
+  pairsNext: () => { if (R.state === "result") pairsNext(); },
+  pairsGiveUp: () => confirmDlg(t("pairs.giveUp.confirm"), t("pairs.giveUp"), () => { if (R && R.mode === "pairs") { R.gaveUp = true; finishRound(); } }, true),
+  postOpen: () => postOpen(),
+  postDone: () => postDone(),
+  postColor: v => postTool("color", v),
+  postSize: () => postTool("size"),
+  postUndo: () => postTool("undo"),
+  postClear: () => postTool("clear"),
+  postMore: () => { if (R.state === "reveal") { R.shown++; sfx("reveal"); screenPost(); } },
+  postJudge: v => { const [k, x] = v.split(":"); if (postLinks(R.steps).includes(+k)) { R.judged[+k] = x === "1"; screenPost(true); } },
   learnSave: () => {
     if (!R || !R.learn || !R.learn.length || R.learnSaved) return;
     const d = new Date(), name = t("learn.listName", { date: d.getDate() + "." + (d.getMonth() + 1) + "." });

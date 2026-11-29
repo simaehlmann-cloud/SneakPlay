@@ -21,7 +21,9 @@ FPS = 30
 
 CAP = {
     "de": {
-        "s1": ("Ein Handy. Vier Spiele.", "Für Partys, Spieleabend und Unterricht"),
+        "s1": ("Ein Handy. Sechs Spiele.", "Für Partys, Spieleabend und Unterricht"),
+        "s10": ("Menschen-Paare", "Ihr seid die Karten!"),
+        "s11": ("Kritzel-Post", "Stille Post mit Stift"),
         "s2": ("Geheim aufdecken", "Finger drauf – loslassen – weg"),
         "s3": ("Wer blufft?", "Hochstapler entlarven"),
         "s9": ("Geheime Missionen", "Wer hat gar keine?"),
@@ -31,7 +33,9 @@ CAP = {
         "s7": ("Punkte & Auszeichnungen", "Für den ganzen Abend"),
     },
     "en": {
-        "s1": ("One phone. Four games.", "For parties, game nights and lessons"),
+        "s1": ("One phone. Six games.", "For parties, game nights and lessons"),
+        "s10": ("People pairs", "You are the cards!"),
+        "s11": ("Doodle post", "Telephone with a pen"),
         "s2": ("Reveal in secret", "Finger on – let go – hidden"),
         "s3": ("Who’s bluffing?", "Expose the imposter"),
         "s9": ("Secret missions", "Who has none at all?"),
@@ -41,16 +45,18 @@ CAP = {
         "s7": ("Scores & awards", "For the whole evening"),
     },
 }
-IPAD_S1 = {"de": "Ein Gerät. Vier Spiele.", "en": "One device. Four games."}
+IPAD_S1 = {"de": "Ein Gerät. Sechs Spiele.", "en": "One device. Six games."}
 # Länge je Szene in der App-Vorschau (Summe ≤ 30 s)
-PREVIEW = [("s1", 3.0), ("s2", 4.4), ("s3", 3.3), ("s9", 4.6), ("s4", 4.5), ("s5", 4.9), ("s6", 3.7)]
+PREVIEW = [("s1", 3.0), ("s2", 3.4), ("s10", 4.6), ("s11", 5.2), ("s3", 3.0), ("s4", 3.7), ("s5", 4.3), ("s6", 2.6)]
 
 YT = [  # (Szene, Länge, Titel DE, Unterzeile DE, Titel EN, Unterzeile EN)
     ("intro", 3.2, "SneakPlay", "Das Partyspiel für Freizeit und Schule", "SneakPlay", "The party game for free time and school"),
     ("areas", 4.2, "", "", "Free time: parties, game nights, family and friends", "School: lessons, cover lessons, class trips"),
-    ("s1", 3.0, "Ein Handy. Vier Spiele.", "Namen eintragen, Spiel wählen – los geht’s", "One phone. Four games.", "Enter names, pick a game – let’s go"),
+    ("s1", 3.0, "Ein Handy. Sechs Spiele.", "Namen eintragen, Spiel wählen – los geht’s", "One phone. Six games.", "Enter names, pick a game – let’s go"),
     ("s2", 5.0, "Geheim aufdecken", "Finger drauf – loslassen – sofort wieder verdeckt", "Reveal in secret", "Finger on – let go – hidden again at once"),
     ("s3", 3.3, "Wer ist der Hochstapler?", "Diskutieren, abstimmen, entlarven", "Who is the imposter?", "Discuss, vote, expose"),
+    ("s10", 5.2, "Menschen-Paare", "Ihr seid die Karten – die Sucher finden heraus, wer zusammengehört", "People pairs", "You are the cards – the seekers find out who belongs together"),
+    ("s11", 6.6, "Kritzel-Post", "Stille Post mit Stift: zeichnen, raten, zeichnen – und am Ende staunen", "Doodle post", "Telephone with a pen: draw, guess, draw – and marvel at the end"),
     ("s9", 4.6, "Geheime Missionen", "Heimliche Aufgaben im Gespräch – einer hat gar keine", "Secret missions", "Hidden tasks in conversation – one player has none"),
     ("s4", 5.6, "Erklär’s!", "Begriffe erklären – ohne die verbotenen Wörter", "Explain it!", "Explain words – without the forbidden ones"),
     ("s5", 5.6, "Die Wort-Bombe tickt", "Begriff nennen, Handy weiter – bevor es knallt", "The word bomb is ticking", "Say a word, pass the phone – before it goes bang"),

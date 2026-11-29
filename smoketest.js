@@ -506,7 +506,7 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
   await page.evaluate(() => screenRules());
   await noOverflow("Regeln 320 px");
   await page.evaluate(() => goHome());
-  for (const k of ["imposter", "missions", "explain", "bomb"]) {
+  for (const k of await page.evaluate(() => MODES)) {
     await page.click(`.qbtn[data-v="${k}"]`);
     ok(await page.evaluate(k => document.querySelectorAll("section.rules").length === 3 && !!document.querySelector(`[data-act="practice"][data-v="${k}"]`), k), `„?“ zeigt Regeln, Einstellungen und Proberunde von ${k}`);
     await noOverflow(`Regeln ${k} 320 px`);
@@ -514,12 +514,12 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
   }
   ok(await page.isVisible('.linkrow [data-act="practice"]') && await page.isVisible('.homebar [data-act="help"]'), "Proberunde und Hilfe immer auf der Startseite");
   await page.click('.homebar [data-act="help"]');
-  ok(await page.evaluate(() => current.name === "help" && document.querySelectorAll('[data-act="practice"]').length === 4 && document.querySelectorAll('[data-act="helpRules"]').length === 4), "Hilfe: alle 4 Spiele mit Regeln und Proberunde");
+  ok(await page.evaluate(() => current.name === "help" && document.querySelectorAll('[data-act="practice"]').length === MODES.length && document.querySelectorAll('[data-act="helpRules"]').length === MODES.length), "Hilfe: alle Spiele mit Regeln und Proberunde");
   await noOverflow("Hilfe 320 px");
   await page.click('[data-act="helpRules"][data-v="bomb"]');
   await page.evaluate(() => onBackButton());
   ok(await page.evaluate(() => current.name === "help"), "Zurück aus den Regeln führt in die Hilfe");
-  for (const k of ["imposter", "missions", "explain", "bomb"]) {
+  for (const k of await page.evaluate(() => MODES)) {
     await page.evaluate(() => screenHelp());
     await page.click(`[data-act="practice"][data-v="${k}"]`);
     ok(await page.evaluate(k => R && R.practice && R.mode === k && !!document.querySelector(".coach") && /Proberunde/.test(document.querySelector(".topbar .tag").textContent), k), `Proberunde ${k} startet mit Tipps`);
@@ -606,6 +606,219 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
     await noOverflow("Vollversion, sehr große Schrift");
     await page.evaluate(() => { goHome(); localStorage.setItem("sneakplay.fontScale", "1"); applyFontScale(); });
     await page.setViewportSize({ width: 390, height: 844 });
+  }
+
+  /* ---------- Menschen-Paare ---------- */
+  {
+    await fresh();
+    await page.click('.worldpick [data-v="free"]');
+    await setPlayers(["Anna", "Ben", "Cleo", "Dana", "Emil", "Finn"]);
+    await act("mode", "pairs");
+    ok(!(await page.isDisabled('[data-act="start"]')) && await page.isVisible('[data-act="pdeck"][data-v="pm_animals"]') && !(await page.$('[data-act="pdeck"][data-v="mp_fractions"]')), "Menschen-Paare: Freizeit-Stapel, keine Schul-Paare");
+    await noOverflow("Startseite Menschen-Paare");
+    await act("start");
+    const pr = await page.evaluate(() => ({ seekers: R.seekers, order: R.order, card: R.card, pairs: R.pairs }));
+    ok(pr.seekers.length === 1 && pr.order.length === 5 && pr.pairs.length === 2 && pr.card.filter(c => c && c.joker).length === 1 && pr.card[pr.seekers[0]] === null, "6 Personen: 1 Sucher, 2 Paare und ein Joker");
+    ok(await page.isVisible('[data-act="pairsOut"]') && await page.isVisible(".coach"), "Sucher werden hinausgeschickt (erste Runde mit Tipp)");
+    await act("pairsOut");
+    ok(await page.isVisible("text=Karte 1 von 5"), "Nur Personen ohne Sucherrolle bekommen eine Karte");
+    const pc = await revealAll(5);
+    ok(await page.evaluate(() => current.name === "pairs" && R.state === "mix"), "Nach den Karten: Plätze mischen");
+    const byP = {};
+    pc.forEach((c, k) => { const cd = pr.card[pr.order[k]]; if (!cd.joker) (byP[cd.p] = byP[cd.p] || []).push(c); });
+    ok(Object.values(byP).every(v => v.length === 2 && v[0] === v[1] && /Deine Karte/.test(v[0])), "Beide Personen eines Pantomime-Paars sehen dieselbe Karte");
+    ok(pc.some(c => /Joker/.test(c)), "Joker-Karte bei ungerader Zahl");
+    await act("pairsIn");
+    const idx = (p, s) => pr.card.findIndex(c => c && !c.joker && c.p === p && c.side === s);
+    await act("pairsPick", idx(0, 0));
+    ok(await page.evaluate(() => R.pick.length === 1 && R.state === "board"), "Erste Person markiert");
+    await act("pairsPick", idx(1, 0));
+    ok(await page.isVisible('[data-act="pairsCheck"]'), "Zwei gewählt: die beiden führen vor");
+    await act("pairsCheck");
+    ok(await page.isVisible("text=Kein Paar") && !(await page.isVisible(".reveal-word")), "Kein Paar – Karten bleiben geheim");
+    await act("pairsNext");
+    await act("pairsPick", idx(0, 0)); await act("pairsPick", idx(0, 1)); await act("pairsCheck");
+    ok(await page.isVisible("text=Paar gefunden!") && await page.isVisible(".reveal-word"), "Paar gefunden und gezeigt");
+    await act("pairsNext");
+    ok(await page.isDisabled(`[data-act="pairsPick"][data-v="${idx(0, 0)}"]`), "Gefundenes Paar ist gesperrt");
+    const jk = pr.card.findIndex(c => c && c.joker);
+    await act("pairsPick", jk); await act("pairsPick", idx(1, 1)); await act("pairsCheck");
+    ok(await page.isVisible("text=ist der Joker"), "Joker wird aufgedeckt");
+    await act("pairsNext");
+    await page.goto(APP);
+    await page.click(".dlg .btn.primary");
+    ok(await page.evaluate(() => R && R.mode === "pairs" && R.state === "board" && Object.keys(R.foundBy).length === 1), "Menschen-Paare: Fortsetzen nach Neustart");
+    await act("pairsPick", idx(1, 0)); await act("pairsPick", idx(1, 1)); await act("pairsCheck");
+    await act("pairsNext");
+    const seekerName = await page.evaluate(i => R.P[i], pr.seekers[0]);
+    ok(await page.isVisible("text=Alle gefunden") && (await page.evaluate(() => scores()))[seekerName] === 2, "2 Paare mit 2 Fehlversuchen → +2 für den Sucher");
+    await noOverflow("Auszeichnungen Menschen-Paare");
+    await act("again");
+    ok(await page.evaluate(s => !R.seekers.includes(s), pr.seekers[0]), "Nächste Runde: eine andere Person sucht");
+    await page.evaluate(() => goHome());
+    /* Zwei Sucher im Duell */
+    await act("seekers", 2);
+    await act("start");
+    const du = await page.evaluate(() => ({ seekers: R.seekers, card: R.card }));
+    ok(du.seekers.length === 2 && du.card.filter(Boolean).length === 4, "Duell: 2 Sucher, 4 Karten");
+    await act("pairsOut"); await revealAll(4); await act("pairsIn");
+    const di = (p, s) => du.card.findIndex(c => c && c.p === p && c.side === s);
+    const first = await page.evaluate(() => curSeeker());
+    await act("pairsPick", di(0, 0)); await act("pairsPick", di(1, 0)); await act("pairsCheck");
+    ok(await page.evaluate(f => curSeeker() !== f, first), "Duell: nach einem Fehlversuch ist der andere Sucher dran");
+    await act("pairsNext");
+    await act("pairsPick", di(0, 0)); await act("pairsPick", di(0, 1)); await act("pairsCheck");
+    ok(await page.evaluate(f => curSeeker() !== f, first) && await page.isVisible("text=noch einmal dran"), "Duell: wer ein Paar findet, bleibt dran");
+    await act("pairsNext");
+    await act("pairsGiveUp");
+    await page.click(".dlg .btn.danger");
+    ok(await page.isVisible("text=Gewinnt das Duell"), "Aufgeben beendet das Duell mit Wertung");
+    await page.evaluate(() => goHome());
+    await setPlayers(["A", "B", "C", "D", "E"]);
+    ok(await page.isDisabled('[data-act="seekers"][data-v="2"]') && await page.evaluate(() => pairsSeekers() === 1), "Zwei Sucher erst ab 6 Personen");
+    await setPlayers(["A", "B", "C", "D"]);
+    ok(await page.isDisabled('[data-act="start"]') && /mindestens 5|Mindestens 5/i.test(await text("#why")), "Menschen-Paare: unter 5 Personen kein Start");
+    /* Schule: zwei Hälften, Niveau, 16 Personen */
+    await act("world", "school");
+    await setPlayers(Array.from({ length: 16 }, (_, i) => "S" + (i + 1)));
+    ok(await page.isVisible('[data-act="pdeck"][data-v="mp_fractions"]') && await page.isVisible('[data-act="pdeck"][data-v="mp_vocab"]') && await page.isVisible('[data-act="level"]'), "Schule: Mathe-, Deutsch- und Englisch-Paare mit Niveau");
+    await act("level", 1);
+    await act("start");
+    const sp = await page.evaluate(() => ({ pairs: R.pairs, order: R.order.length }));
+    ok(sp.order === 15 && sp.pairs.length === 7 && sp.pairs.every(x => !x.same && x.a !== x.b && x.lv === 1), "16 Personen: 7 Schul-Paare aus zwei Hälften, Niveau 1");
+    await act("pairsOut");
+    const sc1 = await revealAll(2);
+    ok(sc1.every(c => /passende Hälfte|Joker/.test(c)), "Schul-Karten erklären die passende Hälfte");
+    await page.evaluate(() => goHome());
+    await act("lang", "en");
+    ok(!(await page.$('[data-act="pdeck"][data-v="mp_vocab"]')) && await page.isVisible('[data-act="pdeck"][data-v="mp_fractions"]'), "English: maths pairs, no German/English vocabulary decks");
+    await act("start");
+    ok(await page.evaluate(() => R.pairs.every(x => !/\d,\d/.test(x.a + x.b))), "English: decimal points");
+    await page.evaluate(() => goHome());
+    await act("lang", "de");
+    await act("world", "free");
+  }
+
+  /* ---------- Kritzel-Post ---------- */
+  {
+    const draw = async (pts, sel = "#postPad") => {
+      const b = await page.locator(sel).boundingBox();
+      await page.mouse.move(b.x + b.width * pts[0][0], b.y + b.height * pts[0][1]);
+      await page.mouse.down();
+      for (const [x, y] of pts.slice(1)) await page.mouse.move(b.x + b.width * x, b.y + b.height * y, { steps: 6 });
+      await page.mouse.up();
+    };
+    const inked = sel => page.evaluate(s => {                 // Anteil nicht-weißer Pixel
+      const cv = document.querySelector(s), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) n++;
+      return n / (d.length / 4);
+    }, sel);
+    await page.evaluate(() => goHome());
+    await page.evaluate(() => store.set("scores", {}));
+    await setPlayers(["Anna", "Ben", "Cleo", "Dana"]);
+    await act("mode", "post");
+    ok(await page.isVisible('[data-act="postCat"][data-v="animals"]') && await page.isVisible('[data-act="postTime"]'), "Kritzel-Post: Kategorien und Zeichenzeit");
+    await act("postTime", 0);
+    await act("start");
+    const ps = await page.evaluate(() => ({ steps: R.steps, word: R.word }));
+    ok(ps.steps.map(s => s.type).join() === "draw,guess,draw,guess" && ps.word, "Kette: zeichnen, raten, zeichnen, raten");
+    ok(!(await page.textContent("#view")).includes(ps.word) && await page.isVisible('[data-act="postOpen"]'), "Weitergabe-Bildschirm verrät den Begriff nicht");
+    await act("postOpen");
+    ok((await page.textContent("#view")).includes(ps.word) && await page.isDisabled("#postDoneBtn"), "Erste Person sieht den Begriff; ohne Strich kein „Fertig“");
+    await noOverflow("Zeichnen");
+    const fits = await page.evaluate(() => document.getElementById("postDoneBtn").getBoundingClientRect().bottom <= innerHeight);
+    ok(fits, "Zeichenfläche, Werkzeuge und „Fertig“ passen ohne Scrollen auf den Bildschirm");
+    await draw([[0.2, 0.2], [0.8, 0.8]]);
+    ok(!(await page.isDisabled("#postDoneBtn")) && await inked("#postPad") > 0.002, "Strich wird gezeichnet");
+    await act("postUndo");
+    ok(await page.isDisabled("#postDoneBtn") && await inked("#postPad") === 0, "Rückgängig entfernt den Strich");
+    await act("postColor", 1); await act("postSize");
+    await draw([[0.1, 0.5], [0.5, 0.1], [0.9, 0.5], [0.5, 0.9], [0.1, 0.5]]);
+    ok(await page.evaluate(() => R.steps[0].strokes.length === 1 && R.steps[0].strokes[0].c === 1 && R.steps[0].strokes[0].w === 1 && R.steps[0].strokes[0].p.length > 10), "Farbe und Stiftstärke werden gespeichert");
+    await act("postDone");
+    ok(await page.isVisible('[data-act="postOpen"]') && !(await page.$("#postPad")), "Nach dem Zeichnen: Handy weitergeben");
+    await act("postOpen");
+    ok(await inked("#postView") > 0.002 && !(await page.textContent("#view")).includes(ps.word), "Rater sieht nur die Zeichnung, nicht den Begriff");
+    await page.fill("#postIn", "Ein roter Drache");
+    await page.press("#postIn", "Enter");
+    await act("postOpen");
+    ok((await page.textContent("#view")).includes("Ein roter Drache") && !(await page.textContent("#view")).includes(ps.word) && await inked("#postPad") === 0, "Nächste Person zeichnet nur den geratenen Text");
+    await draw([[0.3, 0.3], [0.7, 0.4]]);
+    await page.goto(APP);
+    await page.click(".dlg .btn.primary");
+    ok(await page.evaluate(() => R.mode === "post" && R.state === "pass" && R.si === 2) && await page.isVisible('[data-act="postOpen"]'), "Fortsetzen: angefangener Schritt beginnt neu");
+    await act("postOpen");
+    await draw([[0.3, 0.3], [0.7, 0.4]]);
+    await act("postDone");
+    await act("postOpen");
+    await page.fill("#postIn", "Strich");
+    await act("postDone");
+    ok(await page.evaluate(() => current.name === "post" && R.state === "reveal") && (await page.$$(".mcard")).length === 2, "Auflösung beginnt mit Start und erstem Schritt");
+    for (let k = 0; k < 3; k++) await act("postMore");
+    ok((await page.$$("canvas.paper[data-k]")).length === 2 && await inked('canvas.paper[data-k="0"]') > 0.002 && await page.isDisabled('[data-act="finish"]'), "Ganze Kette mit Zeichnungen, Wertung noch offen");
+    await act("postJudge", "1:1"); await act("postJudge", "3:0");
+    await act("finish");
+    const pts = await page.evaluate(() => scores());
+    const P4 = ["Anna", "Ben", "Cleo", "Dana"], wh = ps.steps.map(s => P4[s.who]);
+    ok(pts[wh[0]] === 1 && pts[wh[1]] === 1 && !pts[wh[2]] && await page.isVisible("text=Hier ist es gekippt"), "Wertung: erkanntes Bild → beide +1, Kette gekippt");
+    await noOverflow("Auszeichnungen Kritzel-Post");
+    await page.evaluate(() => goHome());
+    /* Selbst ausdenken, Zeitlimit */
+    await act("postStart", "self");
+    ok(!(await page.$('[data-act="postCat"]')), "Selbst ausdenken: keine Kategorien nötig");
+    await act("postTime", 45);
+    await act("start");
+    await act("postOpen");
+    ok(await page.isVisible("#postIn") && !(await page.$("#postPad")), "Erste Person schreibt");
+    await page.fill("#postIn", "Ein Hund fährt Fahrrad");
+    await act("postDone");
+    await act("postOpen");
+    ok(await page.isVisible("#tval") && await page.evaluate(() => TIMER && TIMER.running), "Zeichenzeit läuft");
+    await page.evaluate(() => { TIMER.left = 50; TIMER.startedAt = performance.now(); });
+    await page.waitForTimeout(400);
+    ok(await page.evaluate(() => PAD.locked) && !(await page.isDisabled("#postDoneBtn")) && await page.isVisible("text=Zeit um!"), "Zeit um: Stift gesperrt, weitergeben möglich");
+    await draw([[0.2, 0.2], [0.8, 0.8]]);
+    ok(await page.evaluate(() => R.steps[1].strokes.length === 0), "Nach Ablauf der Zeit wird nichts mehr gezeichnet");
+    await act("postDone");
+    ok(await page.isVisible('[data-act="postOpen"]'), "Leeres Bild nach Zeitablauf wird weitergegeben");
+    await page.evaluate(() => goHome());
+    await act("postStart", "app");
+    await act("postTime", 0);
+    /* Große Schrift: Striche landen genau unter dem Finger */
+    await page.evaluate(() => { localStorage.setItem("sneakplay.fontScale", "1.25"); applyFontScale(); });
+    await act("start"); await act("postOpen");
+    const b = await page.locator("#postPad").boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.up();
+    const p0 = await page.evaluate(() => R.steps[0].strokes[0].p);
+    ok(Math.abs(p0[0] - 500) < 15 && Math.abs(p0[1] - 375) < 15, `Sehr große Schrift: Punkt in der Mitte der Fläche (${p0})`);
+    await noOverflow("Zeichnen, sehr große Schrift");
+    /* Ältere WebViews (Safari) liefern bei Zoom die Maße der Fläche ungezoomt */
+    await page.evaluate(() => {
+      const cv = document.getElementById("postPad"), orig = cv.getBoundingClientRect.bind(cv), z = bodyZoom();
+      cv.getBoundingClientRect = () => { const r = orig(); return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z, right: r.right / z, bottom: r.bottom / z }; };
+      Object.defineProperty(cv, "offsetWidth", { get: () => orig().width / z });
+    });
+    await page.mouse.move(b.x + b.width / 4, b.y + b.height / 4); await page.mouse.down(); await page.mouse.up();
+    const p1 = await page.evaluate(() => R.steps[0].strokes[1].p);
+    ok(Math.abs(p1[0] - 250) < 15 && Math.abs(p1[1] - 187) < 15, `Ungezoomte Maße (ältere WebViews): Punkt trotzdem unter dem Finger (${p1})`);
+    await page.evaluate(() => { localStorage.setItem("sneakplay.fontScale", "1"); applyFontScale(); });
+    /* Dunkles Design: Papier bleibt weiß */
+    await page.evaluate(() => { localStorage.setItem("sneakplay.theme", JSON.stringify("dark")); applyTheme(); });
+    ok(await page.evaluate(() => { const cv = document.getElementById("postPad"), d = cv.getContext("2d").getImageData(2, 2, 1, 1).data; return d[0] === 255 && d[1] === 255 && d[2] === 255; }), "Dunkles Design: Zeichenfläche bleibt weiß");
+    await page.evaluate(() => { localStorage.setItem("sneakplay.theme", JSON.stringify("auto")); applyTheme(); });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => screenPost());
+    await noOverflow("Zeichnen 320 px");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => goHome());
+    /* Proberunden der neuen Modi ohne Spieler */
+    await setPlayers([]);
+    await page.evaluate(() => startPractice("pairs"));
+    ok(await page.evaluate(() => R.practice && R.P.length >= 5 && R.seekers.length === 1), "Proberunde Menschen-Paare legt genug Beispiel-Spieler an");
+    await page.evaluate(() => goHome());
+    await page.evaluate(() => startPractice("post"));
+    ok(await page.evaluate(() => R.practice && R.steps.length >= 3 && !!R.word), "Proberunde Kritzel-Post");
+    await page.evaluate(() => goHome());
   }
 
   /* ---------- Zurück-Taste auf der Startseite ---------- */

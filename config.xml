@@ -11,7 +11,7 @@
         xmlns:cdv="http://cordova.apache.org/ns/1.0">
 
     <name>SneakPlay</name>
-    <description>Das Partyspiel für ein Handy – für Spieleabende und den Unterricht: Bluffen, geheime Missionen, Begriffe erklären und die tickende Wort-Bombe. Handy reihum weiterreichen und loslegen – offline, ohne Konto, ohne Werbung, ohne Tracking. Deutsch und Englisch.</description>
+    <description>Das Partyspiel für ein Handy – für Spieleabende und den Unterricht: Bluffen, geheime Missionen, Begriffe erklären, die tickende Wort-Bombe, Menschen-Paare und Kritzel-Post. Handy reihum weiterreichen und loslegen – offline, ohne Konto, ohne Werbung, ohne Tracking. Deutsch und Englisch.</description>
     <author email="smaehlmann.appdev@gmail.com">Wisdompeak Apps – Simon Mählmann</author>
 
     <content src="index.html" />

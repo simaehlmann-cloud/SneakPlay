@@ -28,7 +28,9 @@ function shopChanged() {
   if (shop.error) { toast(shop.error); shop.error = ""; }
   if (typeof current === "undefined" || shop.busy) return;
   if (current.name === "settings") screenSettings(true);
-  else if (current.name === "home") screenHome(true);
+  /* Startseite nur neu zeichnen, wenn sich der Kaufstatus geändert hat – sonst
+     ginge beim Start ein halb getippter Name verloren */
+  else if (current.name === "home" && shop.homePro !== isPro()) screenHome(true);
 }
 function setPro() {
   if (isPro()) return;

@@ -18,7 +18,7 @@ function info(msg) { console.log("✓ " + msg); }
 
 /* Plattform- und Store-Namen: in keinem Text, den Nutzer oder Prüfer sehen */
 /* Fremde Marken und Titel: nicht in Texten, Schlüsselwörtern oder Inhalten */
-const MARKEN = /\b(undercover|wer ist es|who is it|guess who|among us|spyfall|tick ?tack ?bumm|mission impossible|activity|tabu|taboo|codenames|werwolf|werewolf|james bond)\b/i;
+const MARKEN = /\b(memory|telestrations|gartic|pictionary|montagsmaler|undercover|wer ist es|who is it|guess who|among us|spyfall|tick ?tack ?bumm|mission impossible|activity|tabu|taboo|codenames|werwolf|werewolf|james bond)\b/i;
 const FREMD = /\b(android|google|apple|iphone|ipad|ios|ipados|app store|play store|google play|testflight|itunes|samsung|huawei)\b/i;
 
 /* Sichtbarer Text einer HTML-Seite (ohne Stil, Skript und Tags) */
@@ -152,7 +152,7 @@ const sandbox = {
 sandbox.window = sandbox;
 vm.createContext(sandbox);
 for (const f of ["core", "i18n", "content", "decks", "game", "qr", "shop"]) vm.runInContext(R(`www/js/${f}.js`) + "\n;globalThis.__x = 1;", sandbox, { filename: f + ".js" });
-const G = vm.runInContext("({ EQUIV, EQUIV_DECKS, PRODUCT_ID, TRIALS, FREE_MODES, trialsLeft, useTrial, unlocked, isPro, DECKS, DECK_GENERAL, DECK_MATH, DECK_GERMAN, DECK_ENGLISH, BOMB_GERMAN, BOMB_ENGLISH, DECK_ICON, SCHOOL_TOPICS, SCHOOL_MISSIONS, BOMB_MATH, MAX_PLAYERS, similarFor, explainPoints, parseCards, cardsToText, encodeSet, decodeSet, qrParts, parseQrPart, partCollector, QR, utf8Len, levelOk, I18N, CONTENT, CAT_ORDER, CAT_ICON, MODES, MIN_PLAYERS, assignImposter, pickFresh, pickManyFresh, tally, scoreImposter, scoreMissions, scoreBomb, bombPrompts, tickInterval, bombDuration, uniqueName, parseWords, cleanText, esc, BOMB_LEN })", sandbox);
+const G = vm.runInContext("({ PAIRS, PAIR_FREE, PAIR_MATH, PAIR_GERMAN, PAIR_ENGLISH, pickSeekers, dealPairs, isPair, scorePairs, minPairsPlayers, postSteps, postLinks, scorePost, addPoint, strokePoints, sameText, POST_W, POST_H, EQUIV, EQUIV_DECKS, PRODUCT_ID, TRIALS, FREE_MODES, trialsLeft, useTrial, unlocked, isPro, DECKS, DECK_GENERAL, DECK_MATH, DECK_GERMAN, DECK_ENGLISH, BOMB_GERMAN, BOMB_ENGLISH, DECK_ICON, SCHOOL_TOPICS, SCHOOL_MISSIONS, BOMB_MATH, MAX_PLAYERS, similarFor, explainPoints, parseCards, cardsToText, encodeSet, decodeSet, qrParts, parseQrPart, partCollector, QR, utf8Len, levelOk, I18N, CONTENT, CAT_ORDER, CAT_ICON, MODES, MIN_PLAYERS, assignImposter, pickFresh, pickManyFresh, tally, scoreImposter, scoreMissions, scoreBomb, bombPrompts, tickInterval, bombDuration, uniqueName, parseWords, cleanText, esc, BOMB_LEN })", sandbox);
 
 /* ---------- Übersetzungen ---------- */
 const LANGS = Object.keys(G.I18N);
@@ -169,7 +169,8 @@ const used = new Set([...app.matchAll(/\bt\("([a-z][\w.]*)"/g)].map(m => m[1]).f
 for (const m of app.matchAll(/t\([^()]*\?\s*"([\w.]+)"\s*:\s*"([\w.]+)"/g)) { used.add(m[1]); used.add(m[2]); }
 ["cat", "similar", "none"].forEach(h => { used.add("opt.hint." + h); used.add("opt.hint." + h + ".s"); });
 [0, 1, 2, 3].forEach(i => used.add("team.default." + i));
-used.add("why.level");
+used.add("why.level"); used.add("why.pairs");
+["draw", "guess", "write"].forEach(k => used.add("post.task." + k));
 for (const m of app.matchAll(/coach\((?:[^()]*\?\s*)?"(\w+)"(?:\s*:\s*"(\w+)")?\)/g)) { used.add("coach." + m[1]); if (m[2]) used.add("coach." + m[2]); }
 G.MODES.filter(m => !G.FREE_MODES.includes(m)).forEach(m => used.add("pro.what." + m));
 G.MODES.forEach(m => { used.add("mode." + m); used.add("mode." + m + ".sub"); used.add("rules." + m); used.add("rules." + m + ".score"); used.add("help.opts." + m); });
@@ -411,11 +412,107 @@ info("Erklär- und Mathe-Decks: je 4 verbotene Wörter, Niveaus, ähnliche Begri
 }
 info("Eigene Karten, Text- und QR-Austausch, ähnlicher Begriff, Erklär-Wertung geprüft");
 
+/* ---------- Menschen-Paare und Kritzel-Post ---------- */
+{
+  const num = s => {                         // Zahl oder einfacher Rechenausdruck
+    let x = String(s).replace(/\s/g, "").replace(/−/g, "-").replace(/…/g, "");
+    const fr = { "½": .5, "¼": .25, "¾": .75, "⅕": .2, "⅛": .125, "⅓": 1 / 3 };
+    if (fr[x] != null) return fr[x];
+    if (/^-?[\d.,]+%$/.test(x)) return parseFloat(x.replace(",", ".")) / 100;
+    x = x.replace(/(\d),(\d)/g, "$1.$2").replace(/·/g, "*").replace(/:/g, "/").replace(/²/g, "**2").replace(/³/g, "**3").replace(/√(\d+)/g, "Math.sqrt($1)");
+    if (!/^[\d+\-*/().]*(Math\.sqrt\(\d+\)[\d+\-*/().]*)*$/.test(x)) return null;
+    try { const v = Function("return (" + x + ")")(); return Number.isFinite(v) ? v : null; } catch (e) { return null; }
+  };
+  for (const l of LANGS) {
+    const soll = G.PAIR_FREE.concat(G.PAIR_MATH, l === "de" ? G.PAIR_GERMAN.concat(G.PAIR_ENGLISH) : []);
+    ok(JSON.stringify(Object.keys(G.PAIRS[l]).sort()) === JSON.stringify(soll.sort()), `${l}: Paar-Stapel weichen ab`);
+    for (const id of soll) {
+      const d = G.PAIRS[l][id];
+      ok(d && d.name && G.DECK_ICON[id], `${l}/${id}: Name oder Symbol fehlt`);
+      if (!d) continue;
+      /* 16 Personen, 1 Sucher → 7 Paare: so viele müssen schon auf dem niedrigsten Niveau da sein */
+      ok(d.pairs.filter(x => x.lv === 1).length >= 7 && d.pairs.length >= 12, `${l}/${id}: zu wenige Paare (${d.pairs.length}, Niveau 1: ${d.pairs.filter(x => x.lv === 1).length})`);
+      const halves = d.pairs.flatMap(x => (d.same ? [x.a] : [x.a, x.b])).map(x => x.toLowerCase());
+      ok(new Set(halves).size === halves.length, `${l}/${id}: eine Karte kommt doppelt vor – Paare wären nicht eindeutig`);
+      for (const x of d.pairs) {
+        ok(x.a && x.b && x.a === x.a.trim() && x.b === x.b.trim() && [1, 2, 3].includes(x.lv) && [...x.a].length <= 50 && [...x.b].length <= 50, `${l}/${id}: Paar „${x.a} | ${x.b}“ unvollständig oder zu lang`);
+        if (d.same) ok(x.a === x.b && x.e && x.how && x.how.length <= 70, `${l}/${id}/${x.a}: Symbol oder Vorführung fehlt`);
+        else ok(x.a.toLowerCase() !== x.b.toLowerCase(), `${l}/${id}: beide Hälften gleich „${x.a}“`);
+        const all = [x.a, x.b, x.how || ""].join(" ");
+        const m = all.match(BLOCK) || all.match(FREMD) || all.match(MARKEN);
+        ok(!m, `${l}/${id}/${x.a}: unzulässiger Inhalt „${m && m[0]}“`);
+        if (l === "en") ok(!/\d,\d/.test(x.a + x.b), `en/${id}: Dezimalkomma in „${x.a} | ${x.b}“`);
+      }
+      if (id === "mp_fractions" || id === "mp_terms") {
+        const vals = d.pairs.map(x => { const a = num(x.a), b = num(x.b); ok(a != null && b != null && Math.abs(a - b) < 0.002, `${l}/${id}: ${x.a} ist nicht ${x.b} (${a} / ${b})`); return a; });
+        ok(vals.every((v, k) => vals.findIndex(w => Math.abs(w - v) < 0.002) === k), `${l}/${id}: zwei Paare haben denselben Wert`);
+      }
+    }
+  }
+  /* Sucher */
+  ok(G.minPairsPlayers(1) === 5 && G.minPairsPlayers(2) === 6, "Menschen-Paare: ab 5 Personen, zwei Sucher ab 6");
+  for (let n = 5; n <= 16; n++) for (const k of [1, 2]) for (let r = 0; r < 60; r++) {
+    const last = n > 6 ? [0, 1] : [];
+    const s = G.pickSeekers(n, k, last), want = k === 2 && n >= 6 ? 2 : 1;
+    if (s.length !== want || new Set(s).size !== s.length || s.some(i => i < 0 || i >= n) || s.some(i => last.includes(i))) { ok(false, `pickSeekers(${n}, ${k}) = ${s}`); r = 1e9; n = 99; break; }
+  }
+  /* Karten verteilen: jedes Paar genau zweimal, Joker bei ungerader Zahl */
+  for (let n = 5; n <= 16; n++) for (const seekers of [[0], [1, 3]]) {
+    if (n < 6 && seekers.length > 1) continue;
+    const holders = n - seekers.length, np = Math.floor(holders / 2);
+    const pairs = Array.from({ length: np + 2 }, (_, i) => ({ a: "a" + i, b: "b" + i }));
+    for (let r = 0; r < 40; r++) {
+      const { card, pairs: used } = G.dealPairs(n, seekers, pairs);
+      const cnt = {}; let jk = 0, bad = false;
+      card.forEach((c, i) => {
+        if (seekers.includes(i)) { if (c) bad = true; return; }
+        if (!c) bad = true; else if (c.joker) jk++; else cnt[c.p] = (cnt[c.p] || []).concat(c.side);
+      });
+      bad = bad || used.length !== np || jk !== holders % 2 || Object.keys(cnt).length !== np || Object.values(cnt).some(v => v.sort().join() !== "0,1");
+      if (bad) { ok(false, `dealPairs(${n}, ${seekers}) = ${JSON.stringify(card)}`); n = 99; break; }
+      const a = card.findIndex(c => c && c.p === 0 && c.side === 0), b = card.findIndex(c => c && c.p === 0 && c.side === 1);
+      if (!G.isPair(card, a, b) || !G.isPair(card, b, a) || G.isPair(card, a, a) || seekers.some(s => G.isPair(card, s, a))) { ok(false, "isPair falsch"); n = 99; break; }
+      const j = card.findIndex(c => c && c.joker);
+      if (j >= 0 && card.some((c, i) => G.isPair(card, j, i))) { ok(false, "Joker bildet ein Paar"); n = 99; break; }
+    }
+  }
+  /* Wertung */
+  const card = [null, { p: 0, side: 0 }, { p: 0, side: 1 }, { p: 1, side: 0 }, { p: 1, side: 1 }, { joker: true }];
+  let r = G.scorePairs({ n: 6, seekers: [0], found: { 0: 2 }, misses: { 0: 1 }, total: 2, card });
+  ok(r.delta.join() === "3,0,0,0,0,0" && r.awards.some(a => a.key === "memAce") && r.awards.some(a => a.key === "memJoker" && a.who.join() === "5"), "Menschen-Paare: wenige Fehlversuche → +3, Joker-Auszeichnung: " + r.delta);
+  r = G.scorePairs({ n: 6, seekers: [0], found: { 0: 2 }, misses: { 0: 2 }, total: 2, card });
+  ok(r.delta[0] === 2, "Menschen-Paare: so viele Fehlversuche wie Paare → +2");
+  r = G.scorePairs({ n: 6, seekers: [0], found: { 0: 2 }, misses: { 0: 7 }, total: 2, card });
+  ok(r.delta[0] === 1 && r.awards.some(a => a.key === "memDone" && a.n === 7), "Menschen-Paare: viele Fehlversuche → +1");
+  r = G.scorePairs({ n: 6, seekers: [0], found: { 0: 1 }, misses: {}, total: 2, card, gaveUp: true });
+  ok(r.delta.every(x => x === 0) && r.awards.some(a => a.key === "memGiveUp" && a.n === 1), "Menschen-Paare: aufgegeben → keine Punkte");
+  const card2 = [null, null, { p: 0, side: 0 }, { p: 0, side: 1 }, { p: 1, side: 0 }, { p: 1, side: 1 }];
+  r = G.scorePairs({ n: 6, seekers: [0, 1], found: { 0: 1, 1: 1 }, misses: { 0: 3 }, total: 2, card: card2 });
+  ok(r.delta.join() === "1,1,0,0,0,0" && r.awards.some(a => a.key === "memTie"), "Menschen-Paare: Duell unentschieden");
+  r = G.scorePairs({ n: 6, seekers: [0, 1], found: { 1: 2 }, misses: {}, total: 2, card: card2 });
+  ok(r.delta.join() === "0,2,0,0,0,0" && r.awards.some(a => a.key === "memWin" && a.who.join() === "1"), "Menschen-Paare: Duell gewonnen");
+  /* Kritzel-Post */
+  const st4 = G.postSteps([2, 3, 0, 1], "app"), st5 = G.postSteps([0, 1, 2, 3, 4], "self");
+  ok(st4.map(x => x.type).join() === "draw,guess,draw,guess" && st4.map(x => x.who).join() === "2,3,0,1", "Kritzel-Post: Kette mit Begriff der App");
+  ok(st5.map(x => x.type).join() === "write,draw,guess,draw,guess", "Kritzel-Post: Kette mit eigenem Start");
+  ok(G.postLinks(st4).join() === "1,3" && G.postLinks(st5).join() === "2,4" && G.postLinks(G.postSteps([0, 1, 2], "app")).join() === "1", "Kritzel-Post: bewertet wird jedes Raten nach einem Bild");
+  r = G.scorePost({ n: 4, steps: st4, judged: { 1: true, 3: true } });
+  ok(r.delta.join() === "2,2,2,2" && r.awards.some(a => a.key === "postPerfect"), "Kritzel-Post: perfekte Kette: " + r.delta);
+  r = G.scorePost({ n: 4, steps: st4, judged: { 1: true, 3: false } });
+  ok(r.delta.join() === "0,0,1,1" && r.awards.some(a => a.key === "postTwist" && a.who.join() === "0,1") && r.awards.some(a => a.key === "postArtist" && a.who.join() === "2"), "Kritzel-Post: Kette gekippt: " + r.delta);
+  r = G.scorePost({ n: 3, steps: G.postSteps([0, 1, 2], "self"), judged: {} });
+  ok(r.delta.join() === "0,0,0", "Kritzel-Post: Kette ohne Raten (3 Personen, eigener Start)");
+  const stroke = { p: [] };
+  ok(G.addPoint(stroke, -5, 900, 0) && stroke.p.join() === `0,${G.POST_H}` && !G.addPoint(stroke, 1, G.POST_H - 1) && G.addPoint(stroke, 20, 700) && G.strokePoints([stroke]) === 2, "Zeichnung: Punkte begrenzt und ausgedünnt");
+  ok(G.sameText("Die Giraffe!", " die  giraffe ") && !G.sameText("", "") && !G.sameText("Hund", "Hunde"), "Begriffe vergleichen");
+  info("Menschen-Paare und Kritzel-Post: Paare eindeutig und nachgerechnet, Verteilung, Kette und Wertung geprüft");
+}
+
 /* ---------- Nutzertext nur über esc() ---------- */
 {
   /* Grobe Prüfung: ${…} in HTML-Vorlagen muss esc(), names(), eine Zahl,
      ein Symbol oder ein bekannter Baustein sein. */
-  const SAFE = /^(esc\(|de\.length|en\.length|BOMB_SRCS|bombSrcs|coach\(|canAct|modeBadge|L\.map|target\b|isPro\(\)|pro \?|paid\.map|platformId\(\)|sch \?|x\.res|sample\b|set\.cards\.length|mathOn|school\(\)|isSchool\(\)|world\(\)|worldSwitch|chips\(|ids\.map|w === |lock\b|T\.|teamMode|extraHtml|max\b|TEAM_COLORS|on\b|deckIcon|general\.map|withSchoolMath|customChips|chip\(|dot\(|levelSeg|playersCard|teamsCard|exScoreboard|awardRows|scoreTable|c\.icon|c\.f|pts|tm\b|sch\b|!!on|disabled|withAbort|MODES\.|fmtTime|b\.|l\b|String\(|act\b|disabledFn|options\.|buttons\.|\[\[|names\(|t\("|i \+ 1|n\b|k \* 90|MODE_ICON|CAT_ICON|R\.icon|a\.icon|i\b|g\b|k\b|s\b|d\b|MAX_|MIN_|LANG|legalUrl|topbar|backbar|langSwitch|seg\(|sw\(|timerCard|modeOptions|catChips|scoreCard|countsLine|head|body|sec|hold\b|one\b|m\b|one === |back\b|R && R.practice|R.practice|first|why|rate|share|l\.words\.length|R\.counts|c\b|v\b|f\b|id\b|o\.|dark|light|i === |k === |R\.|guessers|holders|n \?|st ===|parts|rows|r\.awards|order|L\.length|P\.map|builtIn|a\.who|imps|clue|topic|ready|\(|"|')/;
+  const SAFE = /^(esc\(|nm\b|pop\b|range\(shown\)|subj\.german|x\.e \?|x\.how \?|two \?|jk\.length|next\b|pairsInfo\(|postTools\(|POST_COLORS\.map|full \?|links\.|all \?|shown\b|de\.length|en\.length|BOMB_SRCS|bombSrcs|coach\(|canAct|modeBadge|L\.map|target\b|isPro\(\)|pro \?|paid\.map|platformId\(\)|sch \?|x\.res|sample\b|set\.cards\.length|mathOn|school\(\)|isSchool\(\)|world\(\)|worldSwitch|chips\(|ids\.map|w === |lock\b|T\.|teamMode|extraHtml|max\b|TEAM_COLORS|on\b|deckIcon|general\.map|withSchoolMath|customChips|chip\(|dot\(|levelSeg|playersCard|teamsCard|exScoreboard|awardRows|scoreTable|c\.icon|c\.f|pts|tm\b|sch\b|!!on|disabled|withAbort|MODES\.|fmtTime|b\.|l\b|String\(|act\b|disabledFn|options\.|buttons\.|\[\[|names\(|t\("|i \+ 1|n\b|k \* 90|MODE_ICON|CAT_ICON|R\.icon|a\.icon|i\b|g\b|k\b|s\b|d\b|MAX_|MIN_|LANG|legalUrl|topbar|backbar|langSwitch|seg\(|sw\(|timerCard|modeOptions|catChips|scoreCard|countsLine|head|body|sec|hold\b|one\b|m\b|one === |back\b|R && R.practice|R.practice|first|why|rate|share|l\.words\.length|R\.counts|c\b|v\b|f\b|id\b|o\.|dark|light|i === |k === |R\.|guessers|holders|n \?|st ===|parts|rows|r\.awards|order|L\.length|P\.map|builtIn|a\.who|imps|clue|topic|ready|\(|"|')/;
   const bad = [];
   for (const m of app.matchAll(/\$\{([^}]{0,60})/g)) if (!SAFE.test(m[1].trim())) bad.push(m[1].trim());
   ok(bad.length === 0, "Vorlagen ohne esc(): " + bad.slice(0, 8).join(" | "));

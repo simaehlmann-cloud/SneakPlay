@@ -361,3 +361,93 @@ for (const lang of ["de", "en"]) {
     EQUIV[lang][id] = { name: EQUIV_NAMES[lang][id], groups: EQUIV_RAW[id].map(([lv, reps, near]) => ({ lv, reps: reps.map(fix), near: near.map(fix) })) };
   }
 }
+
+/* =====================================================================
+   Menschen-Paare: Kartenpaare
+   Freizeit (PAIR_FREE): beide bekommen dieselbe Karte und führen sie vor –
+   "Symbol|Name|Vorführung". Schule: zwei Hälften, die zusammengehören –
+   "Hälfte A|Hälfte B|Niveau". Innerhalb eines Stapels passt jede Hälfte
+   nur zu genau einer anderen (validate.js prüft das, bei Zahlen rechnerisch).
+   ===================================================================== */
+const PAIR_FREE = ["pm_animals", "pm_actions"];
+const PAIR_MATH = ["mp_fractions", "mp_terms", "mp_geo"];
+const PAIR_GERMAN = ["mp_opposites", "mp_tenses"];
+const PAIR_ENGLISH = ["mp_vocab", "mp_irregular"];
+Object.assign(DECK_ICON, { pm_animals: "🐸", pm_actions: "🤸", mp_fractions: "½", mp_terms: "🧮", mp_geo: "🔺", mp_opposites: "↔️", mp_tenses: "⏪", mp_vocab: "🇬🇧", mp_irregular: "📘" });
+/* Zahlenpaare einmal notiert; die englische Fassung bekommt Dezimalpunkte */
+const PAIR_NUM_RAW = {
+  mp_fractions: ["½|0,5|1", "¼|25 %|1", "¾|0,75|1", "⅕|20 %|1", "1/10|0,1|1", "2/5|0,4|1", "3/5|60 %|1", "7/10|0,7|1", "9/10|90 %|1", "1/100|0,01|1",
+    "1/20|5 %|2", "⅛|0,125|2", "⅓|0,333…|2", "2/3|0,666…|2", "3/2|1,5|2", "5/4|125 %|3", "4/5|80 %|3"],
+  mp_terms: ["7 · 8|56|1", "6 · 7|42|1", "45 : 9|5|1", "100 − 37|63|1", "25 · 4|100|1", "3 · (4 + 2)|18|1", "9 · 9 − 1|80|1", "1,5 + 2,5|4|1", "72 : 8|9|1",
+    "12²|144|2", "2³|8|2", "−3 · (−4)|12|2", "0,5 · 40|20|2", "1000 : 8|125|2", "−10 + 3|−7|2", "√49|7|3", "(−2)³|−8|3"]
+};
+const PAIRS_RAW = {
+  de: {
+    pm_animals: ["Tiere vorspielen", ["🐸|Frosch|Quaken und hüpfen", "🐔|Huhn|Gackern und mit den Armen flattern", "🐒|Affe|Unter den Armen kratzen und „Uh-uh-ah-ah“ rufen",
+      "🐍|Schlange|Zischen und sich schlängeln", "🦁|Löwe|Laut brüllen und die Pranken zeigen", "🐘|Elefant|Mit dem Arm einen Rüssel machen und trompeten",
+      "🐧|Pinguin|Mit steifen Armen watscheln", "🐄|Kuh|Muhen und gemütlich kauen", "🐺|Wolf|Heulen wie bei Vollmond", "🦆|Ente|Quaken und mit dem Po wackeln",
+      "🐱|Katze|Miauen und sich die Pfote putzen", "🐶|Hund|Bellen und hecheln", "🦀|Krabbe|Seitwärts gehen und mit den Scheren klappern",
+      "🐝|Biene|Summen und herumschwirren", "🦉|Eule|„Schuhu“ rufen und den Kopf weit drehen", "🐴|Pferd|Wiehern und mit dem Fuß scharren"]],
+    pm_actions: ["Alltag vorspielen", ["🪥|Zähneputzen|Zähne putzen und gurgeln", "🎸|Luftgitarre|Wild Luftgitarre spielen", "🏊|Schwimmen|Brustschwimmen in der Luft",
+      "🤧|Niesen|Dreimal laut niesen", "☎️|Telefonieren|„Hallo? Hallo? Ich hör dich nicht!“", "🧘|Yoga|Auf einem Bein stehen und tief atmen",
+      "🥁|Schlagzeug|Ein wildes Schlagzeugsolo trommeln", "🚲|Radfahren|Im Stehen in die Pedale treten", "🍝|Spaghetti essen|Spaghetti aufwickeln und schlürfen",
+      "🏋️|Gewichtheben|Stöhnen und eine schwere Hantel stemmen", "😴|Schnarchen|Laut schnarchen und schmatzen", "🎤|Opernsänger|Ein hohes „Laaaa“ schmettern",
+      "⛷️|Skifahren|In die Hocke gehen und Slalom fahren", "🧙|Zaubern|Mit dem Zauberstab wedeln: „Abrakadabra!“", "📸|Selfie|Posen und „Cheese!“ rufen",
+      "🥶|Frieren|Zittern und mit den Zähnen klappern"]],
+    mp_fractions: ["Bruch, Dezimalzahl, Prozent", null],
+    mp_terms: ["Aufgabe & Ergebnis", null],
+    mp_geo: ["Formen & Eigenschaften", ["Quadrat|4 gleich lange Seiten und 4 rechte Winkel|1", "Rechteck|4 rechte Winkel, nicht alle Seiten gleich lang|1",
+      "Dreieck|3 Ecken|1", "Sechseck|6 Ecken|1", "Kreis|Alle Punkte gleich weit vom Mittelpunkt|1", "Würfel|6 gleich große Quadrate|1",
+      "Quader|6 Rechtecke, nicht alle gleich|1", "Kugel|Keine Ecke und keine Kante|1", "Rechter Winkel|Genau 90°|1", "Spitzer Winkel|Kleiner als 90°|1",
+      "Stumpfer Winkel|Zwischen 90° und 180°|2", "Zylinder|Im Netz: 2 Kreise und ein Rechteck|2", "Kegel|Eine Spitze und ein Kreis als Grundfläche|2",
+      "Quadratische Pyramide|5 Ecken und 8 Kanten|2", "Trapez|Genau ein Paar paralleler Seiten|2", "Gestreckter Winkel|Genau 180°|3", "Raute|4 gleich lange Seiten, aber keine rechten Winkel|3"]],
+    mp_opposites: ["Gegensätze", ["groß|klein|1", "hell|dunkel|1", "laut|leise|1", "schnell|langsam|1", "heiß|kalt|1", "oben|unten|1", "voll|leer|1",
+      "nass|trocken|1", "lachen|weinen|1", "Anfang|Ende|1", "gewinnen|verlieren|1", "Tag|Nacht|1", "fleißig|faul|2", "mutig|ängstlich|2", "Ebbe|Flut|2",
+      "ehrlich|unehrlich|2", "Frage|Antwort|2", "freiwillig|gezwungen|3", "Vorteil|Nachteil|3"]],
+    mp_tenses: ["Grundform & Präteritum", ["gehen|ging|1", "sehen|sah|1", "laufen|lief|1", "essen|aß|1", "schreiben|schrieb|1", "fliegen|flog|1", "singen|sang|1",
+      "schwimmen|schwamm|1", "nehmen|nahm|1", "finden|fand|1", "werfen|warf|1", "helfen|half|2", "liegen|lag|2", "bringen|brachte|2", "denken|dachte|2",
+      "frieren|fror|3", "ziehen|zog|3", "treffen|traf|3"]],
+    mp_vocab: ["Englisch ↔ Deutsch", ["dog|Hund|1", "bread|Brot|1", "Monday|Montag|1", "kitchen|Küche|1", "chair|Stuhl|1", "shoe|Schuh|1", "always|immer|1",
+      "tired|müde|1", "butterfly|Schmetterling|1", "Wednesday|Mittwoch|1", "library|Bibliothek|2", "cupboard|Schrank|2", "ugly|hässlich|2",
+      "neighbour|Nachbar|2", "to borrow|ausleihen|3", "environment|Umwelt|3", "although|obwohl|3"]],
+    mp_irregular: ["Irregular verbs", ["go|went|1", "see|saw|1", "take|took|1", "write|wrote|1", "swim|swam|1", "eat|ate|1", "run|ran|1", "sing|sang|1",
+      "come|came|1", "give|gave|1", "buy|bought|2", "think|thought|2", "fly|flew|2", "teach|taught|2", "begin|began|2", "catch|caught|3", "bring|brought|3"]]
+  },
+  en: {
+    pm_animals: ["Act like animals", ["🐸|Frog|Croak and hop", "🐔|Chicken|Cluck and flap your arms", "🐒|Monkey|Scratch your armpits and go “ooh-ooh-ah-ah”",
+      "🐍|Snake|Hiss and slither", "🦁|Lion|Roar loudly and show your paws", "🐘|Elephant|Make a trunk with your arm and trumpet",
+      "🐧|Penguin|Waddle with stiff arms", "🐄|Cow|Moo and chew slowly", "🐺|Wolf|Howl at the full moon", "🦆|Duck|Quack and wiggle your bottom",
+      "🐱|Cat|Meow and lick your paw", "🐶|Dog|Bark and pant", "🦀|Crab|Walk sideways and snap your claws",
+      "🐝|Bee|Buzz and whizz around", "🦉|Owl|Hoot and turn your head far round", "🐴|Horse|Neigh and paw the ground"]],
+    pm_actions: ["Act out everyday life", ["🪥|Brushing teeth|Brush your teeth and gargle", "🎸|Air guitar|Play wild air guitar", "🏊|Swimming|Do breaststroke in the air",
+      "🤧|Sneezing|Sneeze loudly three times", "☎️|On the phone|“Hello? Hello? I can’t hear you!”", "🧘|Yoga|Stand on one leg and breathe deeply",
+      "🥁|Drums|Play a wild drum solo", "🚲|Cycling|Pedal standing up", "🍝|Eating spaghetti|Twirl spaghetti and slurp it",
+      "🏋️|Weightlifting|Groan and lift a heavy barbell", "😴|Snoring|Snore loudly and smack your lips", "🎤|Opera singer|Belt out a high “Laaaa”",
+      "⛷️|Skiing|Crouch down and ski a slalom", "🧙|Magic|Wave your wand: “Abracadabra!”", "📸|Selfie|Pose and shout “Cheese!”",
+      "🥶|Freezing|Shiver and chatter your teeth"]],
+    mp_fractions: ["Fraction, decimal, percent", null],
+    mp_terms: ["Sum & answer", null],
+    mp_geo: ["Shapes & properties", ["Square|4 equal sides and 4 right angles|1", "Rectangle|4 right angles, not all sides equal|1",
+      "Triangle|3 corners|1", "Hexagon|6 corners|1", "Circle|Every point the same distance from the centre|1", "Cube|6 equal squares|1",
+      "Cuboid|6 rectangles, not all the same|1", "Sphere|No corners and no edges|1", "Right angle|Exactly 90°|1", "Acute angle|Less than 90°|1",
+      "Obtuse angle|Between 90° and 180°|2", "Cylinder|Net: 2 circles and a rectangle|2", "Cone|One apex and a circular base|2",
+      "Square-based pyramid|5 vertices and 8 edges|2", "Trapezium|Exactly one pair of parallel sides|2", "Straight angle|Exactly 180°|3", "Rhombus|4 equal sides but no right angles|3"]]
+  }
+};
+/* PAIRS[lang][id] = { name, same, pairs: [{ a, b, lv, e, how }] } */
+const PAIRS = {};
+for (const [lang, decks] of Object.entries(PAIRS_RAW)) {
+  const fix = s => (lang === "en" ? s.replace(/(\d),(\d)/g, "$1.$2").replace(/ %/g, "%") : s);
+  PAIRS[lang] = {};
+  for (const [id, [name, raw]] of Object.entries(decks)) {
+    const same = PAIR_FREE.includes(id);
+    const lines = raw || PAIR_NUM_RAW[id].map(fix);
+    PAIRS[lang][id] = {
+      name, same,
+      pairs: lines.map(line => {
+        const x = line.split("|");
+        return same ? { a: x[1], b: x[1], e: x[0], how: x[2], lv: 1 } : { a: x[0], b: x[1], lv: Number(x[2]) || 1 };
+      })
+    };
+  }
+}

@@ -29,7 +29,7 @@ const NAMES = { de: ["Anna", "Ben", "Cleo", "Dana", "Emil", "Finn"], en: ["Amy",
       await page.evaluate(([lang, names]) => {
         localStorage.clear();
         const set = (k, v) => localStorage.setItem("sneakplay." + k, JSON.stringify(v));
-        set("lang", lang); set("theme", "dark"); set("pro", true); set("coach", { imposter: true, missions: true, explain: true, bomb: true }); set("players", names); set("seenRules", true); set("sound", false); set("world", "free");
+        set("lang", lang); set("theme", "dark"); set("pro", true); set("coach", { imposter: true, missions: true, explain: true, bomb: true, pairs: true, post: true }); set("players", names); set("seenRules", true); set("sound", false); set("world", "free");
         set("imp", { cats: ["food", "everyday", "animals", "music"], imps: 1, clueless: false, hint: true, timer: 3, vote: "secret" });
       }, [lang, NAMES[lang]]);
       await page.goto(ROOT + "/www/index.html");
@@ -75,6 +75,48 @@ const NAMES = { de: ["Anna", "Ben", "Cleo", "Dana", "Emil", "Finn"], en: ["Amy",
       await page.evaluate(() => { BOMB_LEN.mid = [60, 60]; });
       await act("bombGo");
       await shot(5);
+
+      /* Menschen-Paare: Pantomime-Karte aufgedeckt */
+      await page.evaluate(() => goHome());
+      await act("mode", "pairs");
+      await act("start");
+      await page.evaluate(() => {
+        const j = R.order.find(i => !R.card[i].joker), o = R.order[0];   // erste Karte darf nicht der Joker sein
+        [R.card[o], R.card[j]] = [R.card[j], R.card[o]];
+        const frog = Object.assign({ deck: "pm_animals", same: true }, PAIRS[LANG].pm_animals.pairs[0]);
+        R.pairs[R.card[R.order[0]].p] = frog;
+        R.state = "pass"; R.step = 0; screenPass();
+      });
+      await hold(); await shot("p"); await page.mouse.up();
+
+      /* Kritzel-Post: die aufgedeckte Kette */
+      await page.evaluate(() => goHome());
+      await act("mode", "post");
+      await act("start");
+      await page.evaluate(lang => {
+        const S = (c, w, pts) => ({ c, w, p: pts.flat().map(Math.round) });
+        const spiral = (cx, cy, r0, r1, turns, n = 90) => Array.from({ length: n }, (_, k) => { const f = k / (n - 1), a = f * turns * 2 * Math.PI, r = r0 + (r1 - r0) * f; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+        const arc = (cx, cy, rx, ry, a0, a1, n = 40) => Array.from({ length: n }, (_, k) => { const a = a0 + (a1 - a0) * k / (n - 1); return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+        const snail = [
+          S(3, 1, arc(470, 560, 330, 70, Math.PI * 0.95, Math.PI * 2.05)),
+          S(5, 1, spiral(560, 390, 12, 175, 2.6)),
+          S(3, 1, [[205, 520], [180, 380]]), S(3, 1, [[240, 515], [270, 370]]),
+          S(0, 1, [[180, 372]]), S(0, 1, [[272, 362]]),
+          S(4, 0, arc(840, 140, 55, 55, 0, Math.PI * 2)),
+        ];
+        const roll = [
+          S(2, 1, arc(500, 520, 380, 110, 0, Math.PI * 2, 60)),
+          S(5, 1, spiral(500, 430, 10, 150, 3.2, 110)),
+          S(0, 0, [[420, 200], [400, 150], [430, 100], [410, 50]]), S(0, 0, [[520, 190], [500, 140], [530, 90], [510, 40]]), S(0, 0, [[620, 200], [600, 150], [630, 100], [610, 50]]),
+        ];
+        const T = lang === "de" ? ["Schnecke", "Zimtschnecke", "Ein Wirbelsturm"] : ["Snail", "Cinnamon roll", "A hurricane"];
+        R.word = T[0]; R.icon = "🐌"; R.start = "app";
+        R.steps = [{ who: 0, type: "draw", strokes: snail }, { who: 1, type: "guess", text: T[1] }, { who: 2, type: "draw", strokes: roll }, { who: 3, type: "guess", text: T[2] }];
+        R.state = "reveal"; R.shown = 4; R.judged = { 1: true, 3: false };
+        screenPost(); scrollTo(0, 0);
+      }, lang);
+      await page.evaluate(() => scrollTo(0, 0));
+      await shot("k");
 
       /* Auszeichnungen */
       await page.evaluate(() => goHome());

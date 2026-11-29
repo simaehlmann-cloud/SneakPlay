@@ -1,6 +1,6 @@
 # SneakPlay
 
-**Bluffen, geheime Missionen, Erklären & Wort-Bombe – das Pass-&-Play-Spiel
+**Bluffen, geheime Missionen, Erklären, Wort-Bombe, Menschen-Paare & Kritzel-Post – das Pass-&-Play-Spiel
 für ein Handy, für Spieleabende und den Unterricht.** Namen eintragen, Modus wählen, Handy reihum weiterreichen. Jede
 Person hält den Finger auf die Karte und sieht ihre geheime Rolle; beim
 Loslassen ist sie sofort wieder verdeckt.
@@ -13,7 +13,8 @@ Version 1.0.0 · versionCode 10000 · iOS-Build 10000 · Kennung `de.sneakplay.a
 
 **Gratis und Vollversion:** Hochstapler ist dauerhaft gratis (alle
 Kategorien, auch Schule/Mathe), ebenso eigene Karten, QR-Austausch, Teams
-und Schulmodus. Missionen, Erklär’s! und Wort-Bombe: je 2 Testrunden, dann
+und Schulmodus. Missionen, Erklär’s!, Wort-Bombe, Menschen-Paare und
+Kritzel-Post: je 2 Testrunden, dann
 **Vollversion** als einmaliger In-App-Kauf (3,99 €, Produkt-ID
 `de.sneakplay.app.vollversion`, `www/js/shop.js`, Plugin
 cordova-plugin-purchase wie bei MatheSnack). Im Schulmodus keine
@@ -27,6 +28,8 @@ Kaufknöpfe; „Alles löschen“ behält Kauf und verbrauchte Testrunden.
 | 🎯 Geheime Missionen | 3–16 | Gesprächsthema + geheime Mission für alle außer einer Person. Im Schulmodus eigene Schul-Themen und -Missionen. |
 | 🗣️ Erklär’s! | 2–4 Teams | Begriff erklären, ohne vier verbotene Wörter zu sagen. 60/90/120 s je Durchgang, ✓ / 🚫 / ⏭, Korrektur nach jedem Durchgang, Minuspunkt abschaltbar. |
 | 💣 Wort-Bombe | 2–16 oder Teams | Aufgabe („Ein Tier“, „Eine Primzahl“), Begriff nennen, weitergeben. Verdeckte Zündschnur, Ticken wird schneller. Aufgaben allgemein, Mathe oder gemischt. |
+| 🧠 Menschen-Paare | 5–16 | Ein Sucher (ab 6 auch zwei im Duell) geht raus, alle anderen bekommen reihum eine Karte – je zwei gehören zusammen (Freizeit: gleiche Pantomime; Schule: Bruch ↔ Dezimalzahl, Aufgabe ↔ Ergebnis, Form ↔ Eigenschaft, Gegensätze, Präteritum, Vokabeln, irregular verbs). Bei ungerader Zahl ein Joker. Sucher tippen zwei Personen an, die führen vor, die App sagt „Paar“ oder „kein Paar“. Eigene Listen: „Begriff: Partner“ ergibt zwei Hälften. |
+| 🖍️ Kritzel-Post | 3–16 | Stille Post mit Stift: Das Handy geht einmal reihum, abwechselnd zeichnen (Zeichenfläche mit 6 Farben, 2 Stiftstärken, Rückgängig, optional 45/60/90 s) und raten. Start mit Begriff der App oder selbst ausgedacht. Jede Person sieht nur den Schritt davor. Am Ende Kette aufdecken, gemeinsam werten: Bild erkannt → Zeichner und Rater je +1, ganze Kette hält → alle +1. |
 
 Abstimmung **gemeinsam** (ein Tipp) oder **geheim** (Handy geht reihum,
 Gleichstand → Stichwahl). Nach jeder Runde Auszeichnungen und ein

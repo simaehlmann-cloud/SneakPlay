@@ -27,66 +27,68 @@ Für Freizeit und Schule
 
 **Kurzbeschreibung** (nur Play Console)
 ```
-Bluffen, Erklären, Missionen & Wort-Bombe – für Partys, Spieleabend und Schule
+Bluffen, Erklären, Kritzeln & mehr – für Partys, Spieleabend und Schule
 ```
 
 **Werbetext** (nur App Store Connect)
 ```
-Ein Handy für alle: geheime Rollen aufdecken, Begriffe ohne verbotene Wörter erklären, Missionen erfüllen – für Partys, Spieleabende und den Unterricht.
+Ein Handy für alle: geheime Rollen aufdecken, Begriffe erklären, Stille Post mit Stift, Menschen-Paare finden – für Partys, Spieleabende und den Unterricht.
 ```
 
 **Schlüsselwörter** (nur App Store Connect)
 ```
-hochstapler,imposter,partyspiel,spieleabend,schule,unterricht,mathe,englisch,erklären,bluff
+hochstapler,imposter,partyspiel,spieleabend,schule,unterricht,mathe,stille post,erklären,bluff
 ```
 
 **Beschreibung**
 ```
-Ein Handy, eine Runde, null Anmeldung: SneakPlay ist das Spiel zum Weiterreichen – für Partys und Spieleabende mit Freunden und Familie genauso wie für den Unterricht, Vertretungsstunden und Klassenfahrten. Spiel wählen, Namen oder Teams eintragen, Handy reihum geben, los!
+Ein Handy, eine Runde, null Anmeldung: SneakPlay ist das Spiel zum Weiterreichen – für Partys und Spieleabende genauso wie für den Unterricht, Vertretungsstunden und Klassenfahrten. Spiel wählen, Namen oder Teams eintragen, Handy reihum geben, los!
 
 ZWEI BEREICHE: FREIZEIT UND SCHULE
-Oben auf der Startseite umschalten: In der Freizeit gibt es Begriffe aus Alltag, Essen, Tieren, Musik, Sport und mehr. In der Schule gibt es Karten für Mathe, Deutsch und Englisch nach Klassenstufe sowie unterrichtstaugliche Themen und Missionen. Jeder Bereich merkt sich seine eigene Auswahl.
+In der Freizeit gibt es Begriffe aus Alltag, Essen, Tieren, Musik, Sport und mehr. In der Schule gibt es Karten für Mathe, Deutsch und Englisch nach Klassenstufe sowie unterrichtstaugliche Themen und Missionen.
 
-VIER SPIELMODI
+SECHS SPIELMODI
 
 Hochstapler
-Alle bekommen denselben geheimen Begriff – nur der Hochstapler nicht. Reihum nennt jeder ein passendes Wort. Wer blufft? Wird der Hochstapler entlarvt, darf er noch raten: Trifft er den Begriff, klaut er den Sieg. Drei Varianten: Der Hochstapler sieht die Kategorie, einen ähnlichen Begriff (und weiß selbst nicht, dass er der Hochstapler ist) oder gar nichts. Auf Wunsch mit zwei Hochstaplern und einem „Ahnungslosen“.
+Alle bekommen denselben geheimen Begriff – nur der Hochstapler nicht. Reihum nennt jeder ein passendes Wort. Wer blufft? Wird der Hochstapler entlarvt, darf er noch raten und den Sieg klauen. Er sieht die Kategorie, einen ähnlichen Begriff (und weiß selbst nicht, dass er der Hochstapler ist) oder gar nichts.
 
 Erklär’s!
-Begriffe erklären, ohne die vier verbotenen Wörter zu sagen – in 2 bis 4 Teams auf Zeit. Erraten, verboten oder überspringen mit einem Tipp; Fehltipps lassen sich nach jedem Durchgang korrigieren.
+Begriffe erklären, ohne die vier verbotenen Wörter zu sagen – in 2 bis 4 Teams auf Zeit.
 
 Geheime Missionen
-Ihr plaudert über ein lockeres Thema – und fast jeder hat eine heimliche Aufgabe: ein bestimmtes Wort unterbringen, mit einer Gegenfrage antworten … Eine Person hat gar keine Mission und blufft nur. Findet sie!
+Ihr plaudert über ein Thema – und fast jeder hat eine heimliche Aufgabe. Eine Person hat gar keine Mission und blufft nur. Findet sie!
 
 Wort-Bombe
-Die App zeigt eine Aufgabe wie „Ein Tier“ oder „Eine Primzahl“. Begriff nennen, Handy weitergeben! Die Bombe tickt immer schneller, niemand weiß, wann sie hochgeht. Einzeln oder in Teams.
+Aufgabe wie „Ein Tier“ oder „Eine Primzahl“: Begriff nennen, Handy weitergeben! Die Bombe tickt immer schneller. Einzeln oder in Teams.
+
+Menschen-Paare
+Ihr seid die Karten: Die Sucher gehen raus, alle anderen bekommen eine geheime Karte – je zwei gehören zusammen. Plätze mischen, zwei Personen antippen, die beiden spielen vor. Paar oder nicht? Allein oder im Duell.
+
+Kritzel-Post
+Stille Post mit Stift: Eine Person zeichnet, die nächste sieht nur das Bild und rät, die übernächste zeichnet nur den Text … Am Ende wird die Kette aufgedeckt – und aus dem Marienkäfer ist ein Gebirge geworden.
 
 FÜR DEN UNTERRICHT
-• Mathe-Karten nach Leitideen: Zahlen, Größen, Raum & Form, Funktionen, Daten & Zufall – mit Niveau nach Klassenstufe 5 bis 10
-• Deutsch: Sprache & Grammatik sowie Texte & Literatur – vom Nomen bis zur Metapher
-• Englisch: Alltag, Länder & Kultur, Grammatik – die Karten sind auf Englisch und werden auf Englisch erklärt, ein echter Sprechanlass
-• Zahlen-Hochstapler: Alle haben denselben Wert in anderer Darstellung (½, 0,5, 50 %) – wer hat etwas nicht Gleichwertiges? Auch mit Termen
-• „Zum Nachlernen“: Nach jeder Erklär-Partie stehen die schwierigen Begriffe als Liste bereit – mit einem Tipp gespeichert für die nächste Stunde
-• Klassen-Werkstatt: Gruppen erstellen Karten auf ihren Handys, die Lehrkraft sammelt sie per QR-Code in einer gemeinsamen Liste
-• Ganze Klassen spielen in Teams
-• Eigene Karten mit verbotenen Wörtern anlegen – gern von der Klasse selbst – und per QR-Code oder Text an andere Geräte weitergeben, ganz ohne Server und Konto
-• Schulmodus mit PIN: sperrt die App auf den Bereich Schule – ohne Kaufknöpfe, Bewerten und „Alles löschen“
+• Mathe nach Leitideen mit Niveau für Klasse 5 bis 10, Deutsch (Grammatik, Texte & Literatur) und Englisch (die Karten werden auf Englisch erklärt – ein echter Sprechanlass)
+• Menschen-Paare: Bruch sucht Dezimalzahl, Aufgabe sucht Ergebnis, Vokabel sucht Übersetzung – ganz ohne Material
+• Zahlen-Hochstapler: Alle haben denselben Wert in anderer Darstellung (½, 0,5, 50 %) – wer nicht?
+• „Zum Nachlernen“: schwierige Begriffe nach jeder Erklär-Partie als Liste für die nächste Stunde
+• Klassen-Werkstatt: Gruppen erstellen Karten, die Lehrkraft sammelt sie per QR-Code in einer Liste
+• Eigene Karten per QR-Code oder Text weitergeben – ohne Server und Konto
+• Schulmodus mit PIN: ohne Kaufknöpfe, Bewerten und „Alles löschen“
 
 SO FUNKTIONIERT’S
 • Geheim aufdecken: Finger auf die Karte halten – beim Loslassen ist sie sofort wieder verdeckt
 • Gemeinsam oder geheim abstimmen
-• Auszeichnungen nach jeder Runde wie „Meister-Bluffer“, „Pokerface“ oder „Rettungs-Genie“ und ein Punktestand für den ganzen Abend
+• Auszeichnungen nach jeder Runde und ein Punktestand für den ganzen Abend
 
 INHALTE
-Über 180 Begriffe in neun Freizeit-Kategorien, über 300 Erklär-Karten mit je vier verbotenen Wörtern (davon über 100 aus Mathe, 60 aus Deutsch und 60 auf Englisch), 40 Gesprächsthemen, 70 Missionen und über 130 Bomben-Aufgaben.
+Über 180 Begriffe in neun Kategorien, über 300 Erklär-Karten mit je vier verbotenen Wörtern, 40 Gesprächsthemen, 70 Missionen, über 130 Bomben-Aufgaben und über 150 Kartenpaare.
 
 GRATIS UND VOLLVERSION
-Hochstapler ist dauerhaft gratis – mit allen Kategorien in Freizeit und Schule. Eigene Karten, QR-Austausch, Teams und Schulmodus sind ebenfalls frei. Geheime Missionen, Erklär’s! und die Wort-Bombe lassen sich je zweimal testen und mit der Vollversion (einmaliger In-App-Kauf, kein Abo) unbegrenzt spielen.
+Hochstapler ist dauerhaft gratis – mit allen Kategorien. Eigene Karten, QR-Austausch, Teams und Schulmodus sind ebenfalls frei. Die anderen fünf Spiele lassen sich je zweimal testen und mit der Vollversion (einmaliger In-App-Kauf, kein Abo) unbegrenzt spielen.
 
 DATENSCHUTZ
-• Komplett offline spielbar
-• Kein Konto, keine Werbung, kein Tracking, keine Datensammlung
-• Namen, Punkte und eigene Karten bleiben auf deinem Gerät
+Komplett offline, kein Konto, keine Werbung, kein Tracking. Namen, Punkte, Zeichnungen und eigene Karten bleiben auf deinem Gerät.
 
 Für 2 bis 16 Personen oder ganze Klassen in Teams. Auf Deutsch und Englisch, im hellen und dunklen Design.
 ```
@@ -108,17 +110,17 @@ For free time & the classroom
 
 **Short description** (Play Console only)
 ```
-Bluff, explain, secret missions & word bomb – for parties and the classroom.
+Bluff, explain, doodle & more – for parties, game nights and the classroom.
 ```
 
 **Promotional text** (App Store Connect only)
 ```
-One phone for everyone: reveal secret roles, explain words without the forbidden ones, complete missions – for parties, game nights and the classroom.
+One phone for everyone: reveal secret roles, explain words, play telephone with a pen, find people pairs – for parties, game nights and the classroom.
 ```
 
 **Keywords** (App Store Connect only)
 ```
-imposter,party game,game night,classroom,school,maths,explain words,team game,bluff,offline
+imposter,party game,game night,classroom,school,maths,explain words,drawing,bluff,offline
 ```
 
 **Description**
@@ -128,22 +130,29 @@ One phone, one round, no sign-up: SneakPlay is the pass-around game for parties 
 TWO AREAS: FREE TIME AND SCHOOL
 Switch at the top of the home screen: free time brings words from everyday life, food, animals, music, sport and more. School brings maths cards by school year plus classroom-friendly topics and missions. Each area remembers its own selection.
 
-FOUR GAME MODES
+SIX GAME MODES
 
 Imposter
 Everyone gets the same secret word – except the imposter. Going round the circle, everyone says one matching word. Who is bluffing? If the imposter is caught, they get one last guess: hit the word and they steal the win. Three variants: the imposter sees the category, a similar word (and may not even know they’re the imposter) or nothing at all. Optionally with two imposters and a “clueless” player.
 
 Explain it!
-Explain words without saying the four forbidden ones – in 2 to 4 teams against the clock. Guessed, forbidden or skip with one tap; mistakes can be corrected after every turn.
+Explain words without saying the four forbidden ones – in 2 to 4 teams against the clock.
 
 Secret Missions
-You chat about a casual topic – and almost everyone has a hidden task: slip in a certain word, answer with a question … One player has no mission at all and is only bluffing. Find them!
+You chat about a topic – and almost everyone has a hidden task. One player has no mission at all and is only bluffing. Find them!
 
 Word Bomb
 The app shows a task like “An animal” or “A prime number”. Say a word, pass the phone! The bomb ticks faster and faster, and nobody knows when it will go off. Individually or in teams.
 
+People Pairs
+You are the cards: the seekers step outside, everyone else gets a secret card – and every two belong together. Swap seats, call the seekers back: they tap two people, who act out their cards. Pair or not? Solo or as a duel.
+
+Doodle Post
+Telephone with a pen: the first person draws a word, the next only sees the drawing and guesses, the one after only draws the guessed text … At the end the whole chain is revealed – and the ladybird has usually turned into a mountain range.
+
 FOR THE CLASSROOM
 • Maths cards by topic area: number, measures, shape & space, algebra & graphs, data & probability – with levels from Year 5 to Year 10
+• People Pairs for the class: fractions find their decimals, sums find their answers – no materials needed
 • Number imposter: everyone has the same value in a different form (½, 0.5, 50%) – who has one that isn’t equivalent? Also with algebraic expressions
 • “To revise”: after every Explain it! game the tricky words are listed – one tap saves them for the next lesson
 • Class workshop: groups create cards on their phones, the teacher collects them by QR code into one shared list
@@ -157,10 +166,10 @@ HOW IT WORKS
 • Awards after every round such as “Master bluffer”, “Poker face” or “Rescue genius”, plus a scoreboard for the whole evening
 
 CONTENT
-More than 180 words in nine free-time categories, more than 180 explain cards with four forbidden words each (over 100 of them from maths), 40 chat topics, 70 missions and more than 90 bomb tasks.
+More than 180 words in nine free-time categories, more than 180 explain cards with four forbidden words each (over 100 of them from maths), 40 chat topics, 70 missions, more than 90 bomb tasks and more than 80 card pairs for People Pairs.
 
 FREE AND FULL VERSION
-Imposter is free for good – with all categories, including school and maths. Own cards, QR sharing, teams and school mode are free too. Secret Missions, Explain it! and Word Bomb can each be tried twice and played without limits with the full version (one-time in-app purchase, no subscription).
+Imposter is free for good – with all categories, including school and maths. Own cards, QR sharing, teams and school mode are free too. Secret Missions, Explain it!, Word Bomb, People Pairs and Doodle Post can each be tried twice and played without limits with the full version (one-time in-app purchase, no subscription).
 
 PRIVACY
 • Works completely offline
@@ -194,14 +203,14 @@ For 2 to 16 players or whole classes in teams. In English and German, in light a
 | Preis | 3,99 € (Preisstufe, die in Deutschland 3,99 € ergibt) |
 | Familienfreigabe (App Store) | **an** |
 | Anzeigename DE / EN | `Vollversion` / `Full version` |
-| Beschreibung App Store DE / EN (kurz, Apple-Grenze) | `Alle vier Spiele ohne Grenzen` / `All four games without limits` |
-| Beschreibung Play DE | `Alle vier Spielmodi unbegrenzt: Missionen, Erklär’s! und Wort-Bombe.` |
-| Beschreibung Play EN | `All four game modes without limits: Missions, Explain it! and Word Bomb.` |
+| Beschreibung App Store DE / EN (kurz, Apple-Grenze) | `Alle sechs Spiele ohne Grenzen` / `All six games without limits` |
+| Beschreibung Play DE | `Alle sechs Spielmodi unbegrenzt: Missionen, Erklär’s!, Wort-Bombe, Menschen-Paare und Kritzel-Post.` |
+| Beschreibung Play EN | `All six game modes without limits: Missions, Explain it!, Word Bomb, People Pairs and Doodle Post.` |
 | Prüfungs-Screenshot | `store-assets/review-paywall-phone69-de.png` (Vollversion-Bildschirm, nur für die Prüfung) |
 
 Gratis bleibt dauerhaft: Hochstapler (alle Kategorien), eigene Karten,
-QR-Austausch, Teams, Schulmodus. Missionen, Erklär’s! und Wort-Bombe: je 2
-Testrunden. Im Schulmodus gibt es keine Kaufknöpfe.
+QR-Austausch, Teams, Schulmodus. Missionen, Erklär’s!, Wort-Bombe,
+Menschen-Paare und Kritzel-Post: je 2 Testrunden. Im Schulmodus gibt es keine Kaufknöpfe.
 
 ### Datenschutzangaben
 
@@ -240,11 +249,11 @@ aufwendiger – das lässt sich mit einem späteren Update nachholen.
 ```
 SneakPlay is a pass-and-play party game for one phone. Players enter nicknames, pick a mode and pass the device around. Each player presses and holds the card to see their secret role; releasing hides it again. No account, no server, no ads, no data collection – everything is stored locally. Designed for parties, game nights and classroom use. A switch at the top of the home screen chooses the area: "Free time" (party words) or "School" (maths cards by school year; in the German version also German and English cards). School mode with PIN locks the app to the School area.
 
-In-app purchase: "Imposter" is free. The other three modes ("Secret missions", "Explain it!", "Word bomb") can each be played twice as a trial and are then unlocked by the one-time, non-consumable purchase "Full version" (de.sneakplay.app.vollversion). The full version screen is under Settings (gear icon) → "See full version", and it also appears after the trial rounds. "Restore purchases" is on that screen. In school mode (Settings → "Turn on school mode", any PIN with 4–6 digits) purchase buttons are hidden.
+In-app purchase: "Imposter" is free. The other five modes ("Secret missions", "Explain it!", "Word bomb", "People pairs", "Doodle post") can each be played twice as a trial and are then unlocked by the one-time, non-consumable purchase "Full version" (de.sneakplay.app.vollversion). The full version screen is under Settings (gear icon) → "See full version", and it also appears after the trial rounds. "Restore purchases" is on that screen. In school mode (Settings → "Turn on school mode", any PIN with 4–6 digits) purchase buttons are hidden.
 
 To test quickly: tap "Quick start with 4 players" → "Let’s go", press and hold each card, tap "Seen it – pass to …", then "Go to voting". The "?" next to each mode and the "?" at the top open the rules and a practice round with tips for every mode (practice rounds use fixed example cards and do not use up a trial round).
 
-Camera: only used on request to read QR codes containing card sets from another device: Own lists → Receive cards → Scan QR code. Images are processed on the device and never stored or sent. Language can be switched with the flags on the home screen.
+Drawings in "Doodle post" exist only during the round on the device and are never stored permanently or sent. Camera: only used on request to read QR codes containing card sets from another device: Own lists → Receive cards → Scan QR code. Images are processed on the device and never stored or sent. Language can be switched with the flags on the home screen.
 ```
 
 ---
@@ -259,18 +268,21 @@ Im Ordner `store-assets/` (nicht Teil der App, erzeugt mit
 |---|---|---|
 | `icon-512.png` | Play Console: App-Symbol | 512 × 512 |
 | `feature-graphic.png` | Play Console: Vorstellungsgrafik (Pflicht) | 1024 × 500 |
-| **`listing/phone63-de-1…8.png`**, `…-en-…` | **App Store Connect: „iPhone mit Dynamic Island (mittleres Display)“ – 6,1″/6,3″** | 1206 × 2622 |
-| **`listing/phone69-de-1…8.png`**, `…-en-…` | **App Store Connect: iPhone 6,9″ (großes Display, falls angeboten)** | 1320 × 2868 |
-| **`listing/ipad13-de-1…8.png`**, `…-en-…` | **App Store Connect: iPad 13″ – mit Überschrift (Pflicht für iPad)** | 2064 × 2752 |
+| **`listing/phone63-de-1…10.png`**, `…-en-…` | **App Store Connect: „iPhone mit Dynamic Island (mittleres Display)“ – 6,1″/6,3″** | 1206 × 2622 |
+| **`listing/phone69-de-1…10.png`**, `…-en-…` | **App Store Connect: iPhone 6,9″ (großes Display, falls angeboten)** | 1320 × 2868 |
+| **`listing/ipad13-de-1…10.png`**, `…-en-…` | **App Store Connect: iPad 13″ – mit Überschrift (Pflicht für iPad)** | 2064 × 2752 |
 | **`listing/play-de-1…8.png`**, `…-en-…` | **Play Console: Smartphone – mit Überschrift (empfohlen)** | 1080 × 1920 |
-| `screens/phone69-de-1…7.png` (+ `3b`), `…-en-…` | App Store Connect: iPhone 6,9″ | 1320 × 2868 |
-| `screens/ipad13-de-1…7.png` (+ `3b`), `…-en-…` | App Store Connect: iPad 13″ | 2064 × 2752 |
+| `screens/<format>-<sprache>-1…7.png` (+ `3b`, `p` = Menschen-Paare, `k` = Kritzel-Post) | Rohbilder ohne Überschrift | wie oben |
 | `review-paywall-*.png` | Prüfungs-Screenshot des In-App-Kaufs | wie oben |
-| `screens/play-de-1…7.png` (+ `3b`), `…-en-…` | Play Console: Smartphone (höchstens 8) | 1080 × 1920 |
 
 Das 1024er Symbol für App Store Connect liegt in `res/ios/icon-1024.png`
 und kommt ohnehin mit dem Build.
 
 **App-Vorschauvideos** (optional, empfohlen) liegen in `SneakPlay-Videos.zip`
 bzw. werden mit `tools/video` erzeugt: `app-vorschau-iphone-de/en.mp4`
-(886 × 1920) und `app-vorschau-ipad-de/en.mp4` (1200 × 1600), je 28 s.
+(886 × 1920) und `app-vorschau-ipad-de/en.mp4` (1200 × 1600), je 29,8 s – mit
+Musik als `…-musik.mp4`. Reihenfolge der Store-Bilder: 1 Start, 2 Aufdecken,
+3 Menschen-Paare, 4 Kritzel-Post, 5 Zahlen-Hochstapler, 6 Erklär’s!,
+7 Missionen, 8 Wort-Bombe, 9 Auszeichnungen, 10 QR-Code (Play: nur 1–8).
+YouTube-Werbevideo: `youtube-sneakplay-de-musik.mp4` (1920 × 1080, 60,6 s) mit
+englischen Untertiteln `youtube-sneakplay-en.srt` und `youtube-thumbnail.png`.

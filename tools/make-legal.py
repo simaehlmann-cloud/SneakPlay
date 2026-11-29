@@ -48,6 +48,7 @@ PAGES = {
     <li>ob die Vollversion gekauft wurde und wie viele Testrunden genutzt sind</li>
     <li>eigene Kartensets, die Sie anlegen oder von einem anderen Gerät übernehmen</li>
     <li>zuletzt gespielte Begriffe, damit sie sich nicht zu schnell wiederholen</li>
+    <li>der Stand einer laufenden Runde (Rollen, Begriffe und bei „Kritzel-Post“ die Zeichnungen und Texte der Runde), damit sie sich nach einer Unterbrechung fortsetzen lässt – er wird gelöscht, sobald die Runde beendet oder verworfen wird</li>
     <li>Einstellungen zu Sprache, Darstellung, Tönen, Vibration, Bildschirm, Spielmodus und Schulmodus (einschließlich der selbst gewählten Schulmodus-PIN)</li>
   </ul>
   <p>Diese Daten werden nicht übertragen und sind für den Anbieter nicht einsehbar. Sie lassen sich in der App unter „Einstellungen → Daten auf diesem Gerät“ löschen; beim Entfernen der App wird alles gelöscht. Bitte geben Sie in eigenen Listen keine sensiblen Angaben über andere Personen ein.</p>
@@ -105,6 +106,7 @@ PAGES = {
     <li>whether the full version has been bought and how many trial rounds have been used</li>
     <li>your own card sets, created by you or received from another device</li>
     <li>recently played words, so they don’t repeat too soon</li>
+    <li>the state of a running round (roles, words and, in “Doodle Post”, the drawings and texts of the round), so it can be resumed after an interruption – it is deleted as soon as the round is finished or discarded</li>
     <li>settings for language, appearance, sounds, vibration, screen, game mode and school mode (including the school mode PIN you choose)</li>
   </ul>
   <p>This data is never transmitted and cannot be seen by the provider. You can delete it in the app under “Settings → Data on this device”; removing the app deletes everything. Please do not enter sensitive information about other people in your own lists.</p>

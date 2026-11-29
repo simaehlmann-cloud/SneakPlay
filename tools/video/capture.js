@@ -33,7 +33,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     localStorage.clear();
     const set = (k, v) => localStorage.setItem("sneakplay." + k, JSON.stringify(v));
     set("lang", lang); set("theme", "dark"); set("pro", true); set("sound", false); set("seenRules", true); set("world", "free");
-    set("coach", { imposter: true, missions: true, explain: true, bomb: true });
+    set("coach", { imposter: true, missions: true, explain: true, bomb: true, pairs: true, post: true });
     set("players", names); set("teams", teams); set("mode", "imposter");
     set("imp", { cats: ["food", "everyday", "animals"], imps: 1, clueless: false, hint: "cat", timer: 0, vote: "group" });
     set("exp", { decks: ["ex_food", "ex_leisure", "ex_animals"], time: 60, rounds: 2, penalty: true });
@@ -144,6 +144,71 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await glide(Math.min(260, await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)), 1200);
     await sleep(700);
   });
+
+  /* 10 Menschen-Paare: Karte aufdecken, dann ein Paar finden */
+  await page.evaluate(() => {
+    store.set("mode", "pairs"); goHome(); beginRound("pairs");
+    const P = PAIRS[LANG].pm_animals.pairs, mk = x => Object.assign({ deck: "pm_animals", same: true }, x);
+    R.seekers = [4]; R.order = [0, 1, 2, 3]; R.pairs = [mk(P[0]), mk(P[2])];
+    R.card = [{ p: 0, side: 0 }, { p: 1, side: 0 }, { p: 0, side: 1 }, { p: 1, side: 1 }, null];
+    R.state = "pass"; R.step = 0; screenPass(); scrollTo(0, 0);
+  });
+  await sleep(400);
+  await scene("s10", async () => {
+    await sleep(200);
+    await hold("#hold", 1400);
+    await sleep(150);
+    await page.evaluate(() => { R.state = "board"; screenPairs(); scrollTo(0, 0); });
+    await sleep(450);
+    await tap('[data-act="pairsPick"][data-v="0"]');
+    await sleep(300);
+    await tap('[data-act="pairsPick"][data-v="2"]');
+    await sleep(550);
+    await tap('[data-act="pairsCheck"]');
+    await sleep(1300);
+  });
+
+  /* 11 Kritzel-Post: zeichnen, dann die Kette */
+  const POSTW = { de: ["Schnecke", "Zimtschnecke", "Ein Wirbelsturm"], en: ["Snail", "Cinnamon roll", "A hurricane"] }[LANG];
+  await page.evaluate(w => {
+    store.set("mode", "post"); setOpt("post", DEF_POST, { start: "app", time: 0 }); goHome(); beginRound("post");
+    R.word = w[0]; R.icon = "🐌"; R.steps.forEach((s, k) => { s.who = k; }); postOpen(); scrollTo(0, 0);
+  }, POSTW);
+  await sleep(400);
+  await scene("s11", async () => {
+    await sleep(350);
+    const b = await (await page.$("#postPad")).boundingBox();
+    const P = (x, y) => [b.x + b.width * x / 1000, b.y + b.height * y / 750];
+    const line = async (pts, ms = 14) => {
+      await page.mouse.move(...P(...pts[0])); await page.mouse.down();
+      for (const q of pts.slice(1)) { await page.mouse.move(...P(...q)); await sleep(ms); }
+      await page.mouse.up(); await sleep(60);
+    };
+    const spiral = Array.from({ length: 60 }, (_, k) => { const f = k / 59, a = f * 2.6 * 2 * Math.PI, r = 12 + 163 * f; return [560 + r * Math.cos(a), 390 + r * Math.sin(a)]; });
+    const body = Array.from({ length: 18 }, (_, k) => { const a = Math.PI * (0.95 + 1.1 * k / 17); return [470 + 330 * Math.cos(a), 560 + 70 * Math.sin(a)]; });
+    await tap('[data-act="postColor"][data-v="3"]', 60); await tap('[data-act="postSize"]', 60);
+    await line(body);
+    await line([[205, 520], [195, 450], [180, 380]]); await line([[240, 515], [255, 440], [270, 370]]);
+    await tap('[data-act="postColor"][data-v="5"]', 60);
+    await line(spiral, 12);
+    await sleep(250);
+    await tap('[data-act="postDone"]');
+    await page.evaluate(w => {
+      const snail = R.steps[0].strokes;
+      const S = (c, wd, pts) => ({ c, w: wd, p: pts.flat().map(Math.round) });
+      const sp = (cx, cy, r0, r1, turns, n) => Array.from({ length: n }, (_, k) => { const f = k / (n - 1), a = f * turns * 2 * Math.PI, r = r0 + (r1 - r0) * f; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; });
+      const arc = (cx, cy, rx, ry, n) => Array.from({ length: n }, (_, k) => { const a = 2 * Math.PI * k / (n - 1); return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+      const roll = [S(2, 1, arc(500, 520, 380, 110, 60)), S(5, 1, sp(500, 430, 10, 150, 3.2, 110)),
+        S(0, 0, [[420, 200], [400, 150], [430, 100], [410, 50]]), S(0, 0, [[520, 190], [500, 140], [530, 90], [510, 40]]), S(0, 0, [[620, 200], [600, 150], [630, 100], [610, 50]])];
+      R.steps = [{ who: 0, type: "draw", strokes: snail }, { who: 1, type: "guess", text: w[1] }, { who: 2, type: "draw", strokes: roll }, { who: 3, type: "guess", text: w[2] }];
+      R.state = "reveal"; R.shown = 4; screenPost(); scrollTo(0, 0);
+    }, POSTW);
+    await sleep(500);
+    const y = await page.evaluate(() => { const c = document.querySelectorAll(".mcard")[3]; return c ? c.getBoundingClientRect().top + scrollY - 140 : 0; });
+    await glide(y, 1300);
+    await sleep(900);
+  });
+  await page.evaluate(() => { R = null; goHome(); });
 
   /* 9 Geheime Missionen: Karte aufdecken, dann Auflösung */
   const MIS = { de: ["Ihr eröffnet zusammen ein Café. Wie heißt es und was gibt es?", "Beantworte die nächste Frage, die dir gestellt wird, mit einer Gegenfrage."],

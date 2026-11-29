@@ -19,10 +19,13 @@ OUT = os.path.join(ROOT, "store-assets", "listing")
 TOP, BOT = (58, 36, 117), (23, 18, 47)
 GOLD, WHITE = (255, 210, 93), (244, 241, 255)
 
-SHOTS = ["1", "2", "3", "3b", "4", "5", "6", "7"]
+SHOTS = ["1", "2", "p", "k", "3", "3b", "4", "5", "6", "7"]   # App Store: höchstens 10
+PLAY_SHOTS = ["1", "2", "p", "k", "3", "3b", "4", "5"]           # Play Console: höchstens 8
 CAPTIONS = {
     "de": {
-        "1": ("Ein Handy. Vier Spiele.", "Für Partys, Spieleabend und Unterricht"),
+        "1": ("Ein Handy. Sechs Spiele.", "Für Partys, Spieleabend und Unterricht"),
+        "p": ("Menschen-Paare", "Ihr seid die Karten – wer gehört zusammen?"),
+        "k": ("Kritzel-Post", "Stille Post mit Stift – was kommt am Ende raus?"),
         "2": ("Geheim aufdecken", "Finger drauf – loslassen – weg"),
         "3": ("Zahlen-Hochstapler", "½, 0,5 oder 50 % – wer passt nicht?"),
         "3b": ("Erklären ohne verbotene Wörter", "Mathe-Begriffe nach Klassenstufe"),
@@ -32,7 +35,9 @@ CAPTIONS = {
         "7": ("Eigene Karten teilen", "Per QR-Code – ohne Konto, ohne Server"),
     },
     "en": {
-        "1": ("One phone. Four games.", "For parties, game nights and lessons"),
+        "1": ("One phone. Six games.", "For parties, game nights and lessons"),
+        "p": ("People pairs", "You are the cards – who belongs together?"),
+        "k": ("Doodle post", "Telephone with a pen – what comes out?"),
         "2": ("Reveal in secret", "Finger on – let go – hidden"),
         "3": ("Number imposter", "½, 0.5 or 50% – who doesn’t fit?"),
         "3b": ("Explain without forbidden words", "Maths terms by school year"),
@@ -106,7 +111,7 @@ def main():
     n = 0
     for fmt in ("phone69", "phone63", "ipad13", "play"):
         for lang in ("de", "en"):
-            for i, key in enumerate(SHOTS, start=1):
+            for i, key in enumerate(PLAY_SHOTS if fmt == "play" else SHOTS, start=1):
                 src = os.path.join(SRC, f"{fmt}-{lang}-{key}.png")
                 if not os.path.exists(src):
                     continue

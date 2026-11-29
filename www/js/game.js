@@ -4,9 +4,9 @@
    Sandbox und prüft sie mit vielen Zufallsrunden. */
 "use strict";
 
-const MODES = ["imposter", "missions", "explain", "bomb"];
-const MODE_ICON = { imposter: "🎭", missions: "🎯", explain: "🗣️", bomb: "💣" };
-const MIN_PLAYERS = { imposter: 3, missions: 3, explain: 0, bomb: 2 };
+const MODES = ["imposter", "missions", "explain", "bomb", "pairs", "post"];
+const MODE_ICON = { imposter: "🎭", missions: "🎯", explain: "🗣️", bomb: "💣", pairs: "🧠", post: "🖍️" };
+const MIN_PLAYERS = { imposter: 3, missions: 3, explain: 0, bomb: 2, pairs: 5, post: 3 };
 const MIN_TWO_IMPOSTERS = 6;
 const MIN_CLUELESS = 5;
 const USED_MAX = 600;
@@ -258,4 +258,105 @@ function partCollector() {
     done() { return n > 0 && range(n).every(k => got[k + 1] != null); },
     progress() { return { have: Object.keys(got).length, n }; }
   };
+}
+
+/* =====================================================================
+   Menschen-Paare: Die Gruppe ist das Legespiel. Sucher verlassen den
+   Raum, alle anderen bekommen eine Karte – je zwei gehören zusammen
+   (gleiche Pantomime oder zwei Hälften wie ¾ und 0,75). Die Sucher tippen
+   zwei Personen an, die führen vor; die App sagt, ob es ein Paar ist.
+   ===================================================================== */
+const MAX_SEEKERS = 2;
+function minPairsPlayers(k) { return k === 2 ? 6 : MIN_PLAYERS.pairs; }
+/* Sucher: möglichst nicht dieselben wie in der letzten Runde */
+function pickSeekers(n, k, last) {
+  k = Math.max(1, Math.min(MAX_SEEKERS, k, n - 4));
+  const prev = new Set(Array.isArray(last) ? last : []);
+  const fresh = range(n).filter(i => !prev.has(i));
+  const from = fresh.length >= k ? fresh : range(n);
+  return shuffle(from).slice(0, k).sort((a, b) => a - b);
+}
+/* Karten verteilen: card[i] = { p: Paar, side: 0|1 } · { joker: true } · null (Sucher) */
+function dealPairs(n, seekers, pairs) {
+  const holders = shuffle(range(n).filter(i => !seekers.includes(i)));
+  const card = Array(n).fill(null);
+  const np = Math.min(pairs.length, Math.floor(holders.length / 2));
+  for (let p = 0; p < np; p++) { card[holders[2 * p]] = { p, side: 0 }; card[holders[2 * p + 1]] = { p, side: 1 }; }
+  for (let k = 2 * np; k < holders.length; k++) card[holders[k]] = { joker: true };
+  return { card, pairs: pairs.slice(0, np) };
+}
+function isPair(card, i, j) {
+  const a = card[i], b = card[j];
+  return i !== j && !!a && !!b && !a.joker && !b.joker && a.p === b.p;
+}
+/* Wertung Menschen-Paare
+   st: { n, seekers[], found{sucher: Anzahl}, misses{sucher: Anzahl}, total, card[], gaveUp }
+   Ein Sucher: alles gefunden mit höchstens halb so vielen Fehlversuchen wie
+   Paaren → +3 · höchstens so vielen → +2 · sonst +1 · aufgegeben → 0
+   Zwei Sucher: +1 je gefundenem Paar, wer mehr hat, gewinnt */
+function scorePairs(st) {
+  const d = Array(st.n).fill(0), aw = [], S = st.seekers;
+  const f = i => (st.found && st.found[i]) || 0, m = i => (st.misses && st.misses[i]) || 0;
+  if (S.length === 1) {
+    const s = S[0], miss = m(s);
+    if (st.gaveUp) aw.push({ icon: "🏳️", key: "memGiveUp", who: [s], n: f(s) });
+    else {
+      d[s] = miss <= st.total / 2 ? 3 : miss <= st.total ? 2 : 1;
+      aw.push(d[s] === 3 ? { icon: "🐘", key: "memAce", who: [s], n: miss } : { icon: "🧠", key: "memDone", who: [s], n: miss });
+    }
+  } else {
+    S.forEach(i => { d[i] = f(i); });
+    const best = Math.max(...S.map(f));
+    const top = S.filter(i => f(i) === best);
+    if (best > 0) aw.push(top.length > 1 ? { icon: "🤝", key: "memTie", who: top, n: best } : { icon: "🏅", key: "memWin", who: top, n: best });
+  }
+  const joker = range(st.n).filter(i => st.card[i] && st.card[i].joker);
+  if (joker.length) aw.push({ icon: "🤷", key: "memJoker", who: joker });
+  return { delta: d, awards: aw };
+}
+
+/* =====================================================================
+   Kritzel-Post: Stille Post mit Stift. Das Handy wandert einmal durch die
+   Runde, abwechselnd wird gezeichnet und geraten. Jede Person sieht nur
+   den Schritt direkt davor.
+   ===================================================================== */
+/* order: Spieler-Indizes in Reihenfolge · start: "app" (Begriff von der
+   App, erste Person zeichnet) oder "self" (erste Person schreibt selbst) */
+function postSteps(order, start) {
+  return order.map((who, k) => ({ who, type: start === "self" ? (k === 0 ? "write" : k % 2 ? "draw" : "guess") : (k % 2 ? "guess" : "draw") }));
+}
+/* Schritte, die bewertet werden: jedes Raten direkt nach einem Bild */
+function postLinks(steps) { return range(steps.length).filter(k => k > 0 && steps[k].type === "guess" && steps[k - 1].type === "draw"); }
+/* Wertung: Bild erkannt → Zeichner und Rater je +1 · ganze Kette gehalten → alle +1 */
+function scorePost(st) {
+  const d = Array(st.n).fill(0), aw = [], L = postLinks(st.steps);
+  const hit = L.filter(k => st.judged[k] === true);
+  hit.forEach(k => { d[st.steps[k - 1].who] += 1; d[st.steps[k].who] += 1; });
+  if (L.length && hit.length === L.length) {
+    range(st.n).forEach(i => { d[i] += 1; });
+    aw.push({ icon: "🔗", key: "postPerfect", who: null });
+  } else if (L.length) {
+    const k = L.find(x => st.judged[x] !== true);
+    aw.push({ icon: "🌀", key: "postTwist", who: [st.steps[k - 1].who, st.steps[k].who] });
+  }
+  const artists = [...new Set(hit.map(k => st.steps[k - 1].who))];
+  if (artists.length) aw.push({ icon: "🎨", key: "postArtist", who: artists });
+  return { delta: d, awards: aw };
+}
+/* Zeichnung: Striche { c: Farbe, w: Stärke, p: [x0, y0, x1, y1, …] } mit
+   Koordinaten 0…1000 (Breite) bzw. 0…750 (Höhe). Punkte, die näher als
+   min am vorigen liegen, fallen weg – so bleibt der Rundenstand klein. */
+const POST_W = 1000, POST_H = 750, POST_MAX_POINTS = 12000;
+function addPoint(stroke, x, y, min = 4) {
+  const p = stroke.p, cx = Math.round(Math.max(0, Math.min(POST_W, x))), cy = Math.round(Math.max(0, Math.min(POST_H, y)));
+  const n = p.length;
+  if (n >= 2 && Math.hypot(cx - p[n - 2], cy - p[n - 1]) < min) return false;
+  p.push(cx, cy);
+  return true;
+}
+function strokePoints(strokes) { return (strokes || []).reduce((s, x) => s + x.p.length / 2, 0); }
+/* Vergleich von Begriffen (Groß-/Kleinschreibung, Leerraum, Satzzeichen egal) */
+function sameText(a, b) {
+  const n = s => String(s || "").toLowerCase().replace(/[\s.,!?;:„“"'’()-]+/g, " ").trim();
+  return !!n(a) && n(a) === n(b);
 }

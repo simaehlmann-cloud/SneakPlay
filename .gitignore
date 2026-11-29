@@ -16,3 +16,9 @@ ios-signierung/
 build/
 
 .DS_Store
+
+# Video-Werkzeug: Zwischenstände und Ergebnisse
+tools/video/frames/
+tools/video/tmp/
+tools/video/out/
+tools/video/ben.png

@@ -1,6 +1,6 @@
 # SneakPlay veröffentlichen
 
-Stand: Version 1.0.0, Build 10000. Der Weg folgt MatheSnack – Zertifikat,
+Stand: Version 1.1.0, Build 10100. Der Weg folgt MatheSnack – Zertifikat,
 API-Schlüssel, Verträge und Entwicklerkonten hast du schon.
 
 | Schon vorhanden (MatheSnack/Drawmory) | Neu für SneakPlay |
@@ -138,7 +138,7 @@ Testliste: [`TESTFLIGHT.md`](TESTFLIGHT.md).** Kurzfassung:
 
 ## 5. Einreichen
 
-- **App Store Connect:** Version 1.0.0, Build wählen, Texte und Bilder aus
+- **App Store Connect:** Version 1.1.0, Build wählen, Texte und Bilder aus
   `STORE-TEXTE.md`, Bilder aus `store-assets/listing/phone69-*` (iPhone) und
   `store-assets/listing/ipad13-*` (iPad), App-Datenschutz „Daten
   werden nicht erfasst“, Altersfreigabe-Fragebogen (→ 4+), Prüfungsanmerkungen

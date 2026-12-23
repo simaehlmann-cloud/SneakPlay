@@ -109,7 +109,7 @@ const DECKS_RAW = {
       "Runden|auf,ab,fünf,ungefähr|1|Überschlag", "Überschlag|schätzen,ungefähr,runden,Ergebnis|1|Runden", "Prozent|hundert,Anteil,Zeichen,Grundwert|1|Promille",
       "Quotient|geteilt,dividieren,Ergebnis,Bruch|2|Produkt", "Kehrwert|Bruch,umdrehen,Zähler,Nenner|2|Gegenzahl", "Gegenzahl|minus,Vorzeichen,negativ,Zahlenstrahl|2|Betrag",
       "Betrag|Abstand,null,Vorzeichen,positiv|2|Gegenzahl", "Potenz|hoch,Exponent,Basis,mal|2|Quadratwurzel", "Quadratwurzel|Wurzel,Quadrat,hoch,Zeichen|2|Potenz",
-      "Kommutativgesetz|vertauschen,Reihenfolge,plus,mal|2|Assoziativgesetz", "Distributivgesetz|Klammer,ausmultiplizieren,plus,mal|3|Kommutativgesetz",
+      "Kommutativgesetz|vertauschen,Reihenfolge,plus,mal|2|Assoziativgesetz", "Distributivgesetz|Klammer,ausmultiplizieren,plus,mal|2|Kommutativgesetz",
       "Irrationale Zahl|Bruch,Wurzel,Pi,Komma|3|Rationale Zahl", "Zehnerpotenz|hoch,zehn,null,Exponent|3|Potenz"]],
     m_measures: ["Größen & Messen", [
       "Umfang|Rand,außen,Länge,herum|1|Flächeninhalt", "Flächeninhalt|Fläche,Quadratmeter,innen,Länge|1|Umfang", "Maßstab|Karte,verkleinern,Verhältnis,eins zu|1|Verhältnis",
@@ -190,7 +190,7 @@ const DECKS_RAW = {
       "Negative number|minus,smaller,zero,sign|1|Positive number", "Sum|plus,add,result,total|1|Product", "Product|times,multiply,factor,result|1|Sum",
       "Rounding|up,down,five,nearest|1|Estimate", "Estimate|guess,roughly,round,approximately|1|Rounding", "Percentage|hundred,share,sign,per cent|1|Fraction",
       "Quotient|divided,divide,result,fraction|2|Product", "Reciprocal|fraction,flip,numerator,denominator|2|Inverse", "Square root|root,square,power,sign|2|Power",
-      "Power|index,exponent,base,times|2|Square root", "Commutative law|swap,order,add,multiply|2|Associative law", "Distributive law|brackets,expand,add,multiply|3|Commutative law",
+      "Power|index,exponent,base,times|2|Square root", "Commutative law|swap,order,add,multiply|2|Associative law", "Distributive law|brackets,expand,add,multiply|2|Commutative law",
       "Irrational number|fraction,root,pi,decimal|3|Rational number", "Standard form|power,ten,index,large|3|Power"]],
     m_measures: ["Measures", [
       "Perimeter|edge,outside,length,around|1|Area", "Area|surface,square metres,inside,length|1|Perimeter", "Scale|map,smaller,ratio,one to|1|Ratio",

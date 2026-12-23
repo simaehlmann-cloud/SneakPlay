@@ -1,6 +1,6 @@
 # SneakPlay veröffentlichen
 
-Stand: Version 1.1.0, Build 10100. Der Weg folgt MatheSnack – Zertifikat,
+Stand: Version 1.1.1, Build 10101. Der Weg folgt MatheSnack – Zertifikat,
 API-Schlüssel, Verträge und Entwicklerkonten hast du schon.
 
 | Schon vorhanden (MatheSnack/Drawmory) | Neu für SneakPlay |
@@ -55,11 +55,8 @@ Testliste: [`TESTFLIGHT.md`](TESTFLIGHT.md).** Kurzfassung:
    Projekt bestätigen“ stehen Kennung, Version, Build, Foto-Zweckangaben,
    „iPhone und iPad“ mit den Ausrichtungen, Plugins und Privacy-Manifest. Nach 5–30 Minuten erscheint
    der Build in TestFlight.
-7. **APP_STORE_ID eintragen:** App Store Connect → App-Informationen →
-   „Apple-ID“ (nur Ziffern) → in `www/js/app.js` bei `const APP_STORE_ID = ""`
-   einsetzen. Erst dann zeigt die iOS-Fassung „Bewerten“ und
-   „Weiterempfehlen“ (vorher bewusst ausgeblendet). `ios-CFBundleVersion`
-   in der `config.xml` anheben und neu bauen.
+7. **APP_STORE_ID:** seit 1.1.1 eingetragen (`6838629715` in `www/js/app.js`).
+   Damit zeigt die iOS-Fassung „Bewerten“ und „Weiterempfehlen“.
 
 ## 2a. In-App-Kauf in App Store Connect
 
@@ -138,7 +135,7 @@ Testliste: [`TESTFLIGHT.md`](TESTFLIGHT.md).** Kurzfassung:
 
 ## 5. Einreichen
 
-- **App Store Connect:** Version 1.1.0, Build wählen, Texte und Bilder aus
+- **App Store Connect:** Version 1.1.1, Build wählen, Texte und Bilder aus
   `STORE-TEXTE.md`, Bilder aus `store-assets/listing/phone69-*` (iPhone) und
   `store-assets/listing/ipad13-*` (iPad), App-Datenschutz „Daten
   werden nicht erfasst“, Altersfreigabe-Fragebogen (→ 4+), Prüfungsanmerkungen

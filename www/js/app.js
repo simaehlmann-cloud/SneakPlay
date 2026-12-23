@@ -47,7 +47,10 @@ function isSchool() { return school() || world() === "school"; }
 function wkey(key) { return isSchool() && DEF_SCHOOL[key] ? key + ".s" : key; }
 function opts(key, def) {
   const k = wkey(key);
-  const o = Object.assign({}, def, k !== key ? DEF_SCHOOL[key] : {}, store.get(k, {}));
+  const base = Object.assign({}, def, k !== key ? DEF_SCHOOL[key] : {});
+  const o = Object.assign({}, base, store.get(k, {}));
+  /* Beschädigter Speicher: Auswahl-Listen müssen Listen bleiben */
+  Object.keys(base).forEach(x => { if (Array.isArray(base[x])) o[x] = Array.isArray(o[x]) ? o[x].filter(v => typeof v === "string") : base[x].slice(); });
   if (key === "imp" && typeof o.hint === "boolean") o.hint = o.hint ? "cat" : "none";   // ältere Fassung
   return o;
 }
@@ -61,7 +64,12 @@ function teams() {
   if (!Array.isArray(tm) || tm.length < MIN_TEAMS) tm = range(MIN_TEAMS).map(i => t("team.default." + i));
   return tm.filter(x => typeof x === "string" && x).slice(0, MAX_TEAMS);
 }
-function scores(key = "scores") { const s = store.get(key, {}); return s && typeof s === "object" ? s : {}; }
+/* Ohne Prototyp: Ein Spieler namens „constructor“ trifft sonst Eingebautes */
+function scores(key = "scores") {
+  const s = store.get(key, {}), out = Object.create(null);
+  if (s && typeof s === "object") Object.keys(s).forEach(p => { if (Number.isFinite(s[p])) out[p] = s[p]; });
+  return out;
+}
 function level() { const l = store.get("level", 3); return [1, 2, 3].includes(l) ? l : 3; }
 function school() { return store.get("school", false) === true; }
 /* Eigene Kartensets; ältere Fassung speicherte nur Wörter */
@@ -88,6 +96,7 @@ function show(html, opt = {}) {
   runLeave();
   closeDialog();
   holdOff = null;
+  view.classList.remove("padwide");
   view.innerHTML = html;
   if (!opt.keepScroll) shownAt = performance.now();
   current = { name: opt.name || "", redraw: opt.redraw || null, round: !!opt.round, back: opt.back || null };
@@ -220,7 +229,7 @@ function inputDlg(title, value, max, onSave, extraHtml = "") {
   ]);
 }
 function pinDlg(title, text, onPin) {
-  dialog(title, `<p>${esc(text)}</p><input type="text" id="dlgIn" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="PIN" style="-webkit-text-security:disc;text-security:disc;letter-spacing:6px;text-align:center;font-size:22px">`, [
+  dialog(title, `<p>${esc(text)}</p><input type="text" id="dlgIn" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" aria-label="PIN" style="-webkit-text-security:disc;text-security:disc;letter-spacing:6px;text-align:center;font-size:22px"><p class="muted small" id="pinHelp" hidden>${esc(t("school.forgot"))}</p>`, [
     { label: t("cancel") },
     { label: t("ok"), primary: true, action: () => onPin(document.getElementById("dlgIn").value.trim()) }
   ]);
@@ -499,6 +508,9 @@ function worldSwitch() {
     <button type="button" role="radio" aria-checked="${w === "school"}" data-act="world" data-v="school">🏫 ${esc(t("world.school"))}${lock ? " 🔒" : ""}</button></div>
     ${lock ? `<p class="muted small center" style="margin:-6px 0 12px">${esc(t("school.active"))}</p>` : ""}`;
 }
+/* Getippter, noch nicht hinzugefügter Name: übersteht das Neuzeichnen und
+   kommt bei „Los geht’s“ mit in die Runde */
+let nameDraft = "";
 function screenHome(keep) {
   const m = mode(), teamMode = usesTeams(m), n = players().length;
   const why = whyNot(m);
@@ -524,11 +536,16 @@ function screenHome(keep) {
   ${scoreCard(teamMode)}
   <footer class="foot"><p>${esc(t("home.privacy"))}</p><p><a href="${legalUrl("datenschutz")}">${esc(t("legal.privacy"))}</a> · <a href="${legalUrl("impressum")}">${esc(t("legal.imprint"))}</a></p></footer>`,
   { name: "home", redraw: screenHome, keepScroll: keep });
-  const form = document.getElementById("addForm");
+  const form = document.getElementById("addForm"), draft = document.getElementById("nameIn");
+  if (draft) {
+    draft.value = draft.disabled ? "" : nameDraft;
+    draft.addEventListener("input", () => { nameDraft = draft.value; });
+  }
   if (form) form.addEventListener("submit", e => {
     e.preventDefault();
     const inp = document.getElementById("nameIn");
-    if (addPlayer(inp.value)) { screenHome(true); const ni = document.getElementById("nameIn"); if (ni && !ni.disabled) ni.focus(); }
+    if (addPlayer(inp.value)) {
+      nameDraft = ""; screenHome(true); const ni = document.getElementById("nameIn"); if (ni && !ni.disabled) ni.focus(); }
   });
 }
 function addPlayer(raw) {
@@ -549,7 +566,8 @@ function renameIn(key, list, i, scoreKey) {
     const nv = uniqueName(v, list.filter((_, k) => k !== i));
     list[i] = nv;
     const S = scores(scoreKey);
-    if (S[old] != null) { S[nv] = (S[nv] || 0) + S[old]; delete S[old]; store.set(scoreKey, S); }
+    /* Punkte wandern mit; ein Rest von früher unter dem neuen Namen zählt nicht dazu */
+    if (S[old] != null || S[nv] != null) { S[nv] = S[old] || 0; delete S[old]; store.set(scoreKey, S); }
     store.set(key, list);
     screenHome(true);
   });
@@ -560,6 +578,7 @@ function renameIn(key, list, i, scoreKey) {
    ===================================================================== */
 function startRound() {
   const m = mode();
+  if (current.name === "home" && !usesTeams(m) && cleanText(nameDraft, MAX_NAME) && addPlayer(nameDraft)) { nameDraft = ""; screenHome(true); }
   if (whyNot(m)) { screenHome(true); return; }
   requirePro(m, () => beginRound(m));
 }
@@ -746,17 +765,19 @@ function fitExplain() {
 }
 function fitHold(hold, btn) {
   try {
-    hold.style.height = ""; hold.classList.remove("compact");
+    hold.style.height = hold.style.minHeight = ""; hold.classList.remove("compact", "tiny");
     const over = btn.getBoundingClientRect().bottom + 12 - window.innerHeight;
     if (over <= 0) return;
     const r = hold.getBoundingClientRect(), css = hold.offsetHeight, scale = r.height / css || 1;
-    const nh = Math.max(170, Math.floor(css - over / scale));
-    hold.style.height = nh + "px";
+    const nh = Math.max(120, Math.floor(css - over / scale));
+    hold.style.height = hold.style.minHeight = nh + "px";
     hold.classList.toggle("compact", nh < 250);
+    hold.classList.toggle("tiny", nh < 165);
   } catch (e) { /* Standardhöhe bleibt */ }
 }
 window.addEventListener("resize", applyFontScale);
 window.addEventListener("resize", () => { if (current && current.name === "explain") fitExplain(); });
+window.addEventListener("resize", () => { if (current && current.name === "post") fitPad(); });
 window.addEventListener("resize", () => { const h = document.getElementById("hold"), b = document.getElementById("nextBtn"); if (h && b) fitHold(h, b); });
 
 /* =====================================================================
@@ -1280,6 +1301,36 @@ function drawStrokes(cv, strokes) {
     cx.stroke();
   });
 }
+/* Maße mit Vergrößerung: manche WebViews liefern sie ungezoomt */
+function realRect(el) {
+  const r = el.getBoundingClientRect(), z = bodyZoom(), k = z !== 1 && Math.abs(r.width - el.offsetWidth) < 1 ? z : 1;
+  return { top: r.top * k, bottom: r.bottom * k, width: r.width * k };
+}
+/* Papier so groß wie möglich, aber „Fertig“ soll ohne Scrollen erreichbar sein.
+   Querformat (Tablet): Papier links, Werkzeuge rechts daneben. */
+function fitPad() {
+  const row = document.getElementById("padRow"), btn = document.getElementById("postDoneBtn");
+  const cv = document.getElementById("postPad") || document.getElementById("postView");
+  if (!row || !btn || !cv) return;
+  try {
+    const z = bodyZoom(), w = window.innerWidth / z, h = window.innerHeight / z;
+    /* Beim Tippen bleibt die Anordnung, wie sie ist: Die Tastatur verkleinert
+       auf manchen Geräten die Fensterhöhe */
+    const typing = document.activeElement && document.activeElement.id === "postIn";
+    const wide = typing ? view.classList.contains("padwide") : w > h && w >= 640;
+    view.classList.toggle("padwide", wide);
+    cv.style.width = "";
+    if (wide) {
+      const free = h - (realRect(cv).top + window.scrollY) / z - 16;
+      cv.style.width = Math.max(200, Math.floor(Math.min(row.clientWidth - 234, free * POST_W / POST_H))) + "px";
+    } else {
+      const full = cv.offsetWidth, over = (realRect(btn).bottom + window.scrollY + 8 - window.innerHeight) / z;
+      if (over > 0) cv.style.width = Math.max(Math.round(full * 0.68), Math.floor(full - over * POST_W / POST_H)) + "px";
+    }
+    if (PAD && PAD.cv === cv) PAD.redraw();
+    else if (R && R.steps && R.si > 0 && cv.id === "postView") drawStrokes(cv, R.steps[R.si - 1].strokes);
+  } catch (e) { /* volle Breite bleibt */ }
+}
 function postPrompt(k) { return k === 0 ? R.word : (R.steps[k - 1].text || ""); }
 function postTools() {
   return `<div class="tools" role="toolbar" aria-label="${esc(t("post.tools"))}">${POST_COLORS.map((c, k) => `<button type="button" class="dotbtn" data-act="postColor" data-v="${k}" aria-pressed="${k === 0}" aria-label="${esc(t("post.color", { n: k + 1 }))}" style="background:${c}"></button>`).join("")}
@@ -1301,22 +1352,23 @@ function screenPost(keep) {
   if (st === "step") {
     const k = R.si, s = R.steps[k];
     if (s.type === "draw") {
-      show(`${topbar()}${k <= 1 ? coach("postDraw") : ""}<div class="drawhead"><div class="k">${esc(t("post.draw"))}</div><div class="m gold">${esc(postPrompt(k))}</div></div>
+      show(`${topbar()}<div class="padrow" id="padRow">${k <= 1 ? coach("postDraw") : ""}<div class="drawhead"><div class="k">${esc(t("post.draw"))}</div><div class="m gold">${esc(postPrompt(k))}</div></div>
         <canvas id="postPad" class="paper" aria-label="${esc(t("post.pad"))}"></canvas>
         ${postTools()}
         ${R.time ? `<div class="ptimer" id="timer"><div class="tbar"><i id="tbar"></i></div><span id="tval">${fmtTime(R.time)}</span><button type="button" class="x" data-act="ttoggle" id="tbtn">⏸ ${esc(t("timer.pause"))}</button></div>` : ""}
         <button type="button" class="btn primary big" data-act="postDone" id="postDoneBtn" disabled>${esc(t("post.done"))}</button>
-        <p class="muted small center" style="margin-top:0">${esc(t("post.draw.rule"))}</p>`, opt);
+        <p class="muted small center" style="margin-top:0">${esc(t("post.draw.rule"))}</p></div>`, opt);
       initPad(s);
+      fitPad();
       return;
     }
     const prev = k > 0 ? R.steps[k - 1] : null;
-    show(`${topbar()}${s.type === "guess" && k <= 2 ? coach("postGuess") : ""}
+    show(`${topbar()}<div class="padrow" id="padRow">${s.type === "guess" && k <= 2 ? coach("postGuess") : ""}
       ${s.type === "guess" ? `<div class="drawhead"><div class="k">${esc(t("post.guess"))}</div></div><canvas id="postView" class="paper" aria-label="${esc(t("post.drawingOf", { name: R.P[prev.who] }))}"></canvas>`
         : `<div class="card"><div class="big-h">${esc(t("post.write"))}</div><p class="muted" style="margin-bottom:0">${esc(t("post.write.hint"))}</p></div>`}
       <input type="text" id="postIn" maxlength="60" autocomplete="off" autocorrect="off" enterkeyhint="done" placeholder="${esc(t(s.type === "guess" ? "post.guess.ph" : "post.write.ph"))}" aria-label="${esc(t(s.type === "guess" ? "post.guess" : "post.write"))}" style="margin:4px 0 6px">
-      <button type="button" class="btn primary big" data-act="postDone" id="postDoneBtn" disabled>${esc(t("post.done"))}</button>`, opt);
-    if (prev) drawStrokes(document.getElementById("postView"), prev.strokes);
+      <button type="button" class="btn primary big" data-act="postDone" id="postDoneBtn" disabled>${esc(t("post.done"))}</button></div>`, opt);
+    if (prev) { drawStrokes(document.getElementById("postView"), prev.strokes); fitPad(); }
     const inp = document.getElementById("postIn"), b = document.getElementById("postDoneBtn");
     inp.addEventListener("input", () => { b.disabled = !cleanText(inp.value, 60); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter" && !b.disabled) { e.preventDefault(); postDone(); } });
@@ -1369,6 +1421,8 @@ function initPad(step) {
   cv.addEventListener("pointerdown", e => {
     if (PAD.locked || e.button > 0 || PAD.cur) return;
     e.preventDefault();
+    /* Angehaltene Uhr: Wer weiterzeichnet, setzt sie wieder in Gang */
+    if (TIMER && !TIMER.running && !TIMER.done) toggleTimer();
     if (strokePoints(step.strokes) > POST_MAX_POINTS) { toast(t("post.fullPad")); return; }
     try { cv.setPointerCapture(e.pointerId); } catch (x) { /* egal */ }
     const st = { c: PAD.color, w: PAD.size, p: [] }, [x, y] = pos(e);
@@ -1568,6 +1622,12 @@ function screenShare(id) {
   const l = lists().find(x => x.id === id);
   if (!l) { screenLists(); return; }
   const text = encodeSet(l), parts = qrParts(text);
+  if (parts.length > QR_MAX_PARTS) {
+    show(`${backbar(l.name, "lists")}<p class="notice">${esc(t("share.tooBig"))}</p>
+      <section class="card" style="margin-top:14px"><h2>${esc(t("share.text.title"))}</h2><p class="muted small" style="margin-top:0">${esc(t("share.text.hint"))}</p>
+      <button type="button" class="btn wide" data-act="shareText" data-v="${esc(l.id)}">📤 ${esc(t("share.text.btn"))}</button></section>`, { name: "share", back: "lists" });
+    return;
+  }
   let idx = 0, auto = parts.length > 1, timer = null;
   show(`${backbar(l.name, "lists")}
     <div class="center"><p class="muted small" style="margin-top:0">${esc(t("share.scanHint"))}</p>
@@ -1694,9 +1754,13 @@ function screenScan() {
   const cx = cv.getContext("2d", { willReadFrequently: true });
   const stop = () => { stopped = true; cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(tr => tr.stop()); stream = null; };
   leaveFns.push(stop);
-  let last = "";
+  let last = "", asked = false, pauseUntil = 0;
   const scanFrame = () => {
     if (stopped) return;
+    /* Vorschau offen: nicht weiterlesen. Nach „Abbrechen“ kurz warten, dann neu beginnen. */
+    if (!dlgEl.hidden) { asked = true; raf = requestAnimationFrame(scanFrame); return; }
+    if (asked) { asked = false; last = ""; SCAN = partCollector(); pauseUntil = performance.now() + 2000; status.textContent = t("scan.hold"); }
+    if (performance.now() < pauseUntil) { raf = requestAnimationFrame(scanFrame); return; }
     if (video.readyState >= 2 && video.videoWidth) {
       const sc = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
       cv.width = Math.round(video.videoWidth * sc); cv.height = Math.round(video.videoHeight * sc);
@@ -1705,7 +1769,7 @@ function screenScan() {
       const res = window.jsQR ? jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" }) : null;
       if (res && res.data && res.data !== last) {
         last = res.data;
-        if (handleScanned(res.data, status)) { stop(); return; }
+        handleScanned(res.data, status);
       }
     }
     raf = requestAnimationFrame(scanFrame);
@@ -1738,7 +1802,7 @@ function screenScan() {
         if (res && res.data) { found = res.data; break; }
       }
       fileIn.value = "";
-      if (found) { if (handleScanned(found, status)) stop(); }
+      if (found) handleScanned(found, status);
       else status.textContent = t("scan.noneInPhoto");
     };
     img.onerror = () => { status.textContent = t("scan.noneInPhoto"); };
@@ -1749,7 +1813,7 @@ function screenScan() {
 /* =====================================================================
    Einstellungen
    ===================================================================== */
-const APP_STORE_ID = "";                 // nach dem Anlegen in App Store Connect eintragen (nur Ziffern)
+const APP_STORE_ID = "6838629715";       // Apple-ID der App aus App Store Connect (nur Ziffern)
 const PLAY_ID = "de.sneakplay.app";
 const FEEDBACK_MAIL = "smaehlmann.appdev@gmail.com";
 /* Bewerten/Weiterempfehlen: jede Fassung verweist nur auf ihren eigenen
@@ -1835,7 +1899,13 @@ function schoolOn() {
 }
 function schoolOff() {
   pinDlg(t("school.off"), t("school.askPin"), pin => {
-    if (pin !== String(store.get("schoolPin", ""))) { toast(t("school.wrongPin")); vibrate(80); return false; }
+    if (pin !== String(store.get("schoolPin", ""))) {
+      toast(t("school.wrongPin")); vibrate(80);
+      const h = document.getElementById("pinHelp"), i = document.getElementById("dlgIn");
+      if (h) h.hidden = false;
+      if (i) { i.value = ""; i.focus(); }
+      return false;
+    }
     store.set("school", false);
     screenSettings(true);
   });
@@ -1847,6 +1917,8 @@ function wipeAll() {
     store.keys().filter(k => !/^(pro|trial\.)/.test(k)).forEach(k => store.remove(k));
     setLang(detectLang());
     applyTheme();
+    applyFontScale();
+    nameDraft = "";
     toast(t("set.wipe.done"));
     screenHome();
   }, true);

@@ -2,7 +2,7 @@
    Alles läuft auf dem Gerät. Kein Server, keine Konten, keine Analyse. */
 "use strict";
 
-const APP_VERSION = "1.1.0";
+const APP_VERSION = "1.1.1";
 const MAX_PLAYERS = 16;
 const MAX_NAME = 16;
 

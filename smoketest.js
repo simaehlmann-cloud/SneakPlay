@@ -902,6 +902,123 @@ const ok = (c, m) => { if (c) console.log("✓ " + m); else { fehler++; console.
     await c2.close();
   }
 
+  /* ---------- 1.1.1: Kaufbildschirm nach Start ohne Internet (nachgebautes Plugin) ---------- */
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "de-DE" });
+    const p = await c.newPage(); watch(p);
+    await p.goto(APP);
+    await p.evaluate(() => {
+      localStorage.clear(); localStorage.setItem("sneakplay.world", '"free"'); goHome();
+      window.cordova = { platformId: "ios" };
+      const E = { SETUP: 1, LOAD: 2, PURCHASE: 3, PAYMENT_CANCELLED: 6, INVALID_PRODUCT_ID: 12 };
+      window.__netz = false; window.__owned = false; window.__ende = "cancel";
+      const produkt = { id: PRODUCT_ID, pricing: { price: "3,99 €" }, getOffer: () => ({ order: async () => {
+        if (window.__ende === "cancel") { const e = { code: E.PAYMENT_CANCELLED, message: "The user cancelled the order." }; onErr(e); return e; }
+        if (window.__ende === "fail") { const e = { code: E.PURCHASE, message: "Purchase failed" }; onErr(e); return e; }
+        if (window.__ende === "pending") { st.localTransactions = [{ state: "pending", products: [{ id: PRODUCT_ID }] }]; return undefined; }
+        on.finished({ products: [{ id: "appstore.application" }] }); on.finished({ products: [{ id: PRODUCT_ID }] }); return undefined; } }) };
+      const on = {}, w = { }; ["productUpdated", "approved", "verified", "finished"].forEach(k => { w[k] = f => { on[k] = f; return w; }; });
+      let onErr = () => {}, da = false;
+      const adapter = { ready: true, loadReceipts: async () => {}, loadProducts: () => window.__netz ? (da = true, Promise.resolve([produkt])) : new Promise(() => { setTimeout(() => onErr({ code: E.LOAD, message: "Load failed: offline" }), 5); }) };
+      const st = { localTransactions: [], register() {}, when: () => w, error: f => { onErr = f; }, getAdapter: () => adapter, get: () => (da ? produkt : undefined), owned: () => window.__owned,
+        initialize: () => adapter.loadProducts(), restorePurchases: async () => (window.__netz ? undefined : { code: 10, message: "x" }) };
+      window.CdvPurchase = { store: st, ErrorCode: E, Platform: { APPLE_APPSTORE: "a", GOOGLE_PLAY: "g" }, ProductType: { NON_CONSUMABLE: "n" } };
+      initShop();
+    });
+    await p.waitForTimeout(80);
+    ok(await p.isHidden("#toast"), "Start ohne Internet: keine technische Meldung auf der Startseite");
+    await p.evaluate(() => screenPaywall(null)); await p.waitForTimeout(80);
+    ok(await p.isDisabled("#buyBtn") && !(await p.isDisabled("#restoreBtn")) && /von selbst weiter/.test(await p.textContent(".msg")), "Ohne Internet: Hinweis im Kaufbildschirm, Wiederherstellen bleibt möglich");
+    await p.click("#restoreBtn"); await p.waitForTimeout(50);
+    ok(/Internetverbindung/.test(await p.textContent(".msg")), "Wiederherstellen ohne Internet nennt die Verbindung als Grund");
+    await p.evaluate(() => { window.__netz = true; window.dispatchEvent(new Event("online")); }); await p.waitForTimeout(80);
+    ok(!(await p.isDisabled("#buyBtn")) && /3,99/.test(await p.textContent("#buyBtn")), "Internet wieder da: Preis erscheint ohne Neustart");
+    await p.click("#buyBtn"); await p.waitForTimeout(50);
+    ok((await p.textContent(".msg")).trim() === "" && !(await p.isDisabled("#buyBtn")), "Abgebrochener Kauf: keine Meldung, Knopf wieder frei");
+    await p.evaluate(() => { window.__ende = "fail"; }); await p.click("#buyBtn"); await p.waitForTimeout(50);
+    ok(/nicht geklappt/.test(await p.textContent(".msg")), "Fehlgeschlagener Kauf: deutsche Meldung");
+    await p.evaluate(() => { goHome(); screenPaywall(null); });
+    ok((await p.textContent(".msg")).trim() === "", "Alte Kaufmeldung ist beim nächsten Öffnen weg");
+    await p.evaluate(() => { window.__ende = "pending"; }); await p.click("#buyBtn"); await p.waitForTimeout(50);
+    ok(/Kaufanfrage/.test(await p.textContent(".msg")) && !(await p.evaluate(() => isPro())), "Kauf wartet auf Zustimmung: Hinweis statt Endlos-Warten");
+    await p.evaluate(() => { window.__ende = "ok"; }); await p.click("#buyBtn"); await p.waitForTimeout(50);
+    ok(await p.evaluate(() => isPro()), "Kauf erfolgreich: Vollversion frei");
+    await p.evaluate(() => screenSettings());
+    ok(/6838629715/.test(await p.getAttribute("#btnRate", "href")) && await p.isVisible('[data-act="recommend"]'), "Bewerten und Weiterempfehlen sind da");
+    await c.close();
+  }
+
+  /* ---------- 1.1.1: Namen, Punkte, Löschen, PIN, Speicher ---------- */
+  await fresh();
+  await page.evaluate(() => { localStorage.setItem("sneakplay.world", '"free"'); localStorage.setItem("sneakplay.scores", '{"Anna":7,"Ben":2}'); });
+  await setPlayers(["Anna", "Ben", "Cleo"]);
+  await page.fill("#nameIn", "Lena");
+  await act("cat", "music");
+  ok(await page.inputValue("#nameIn") === "Lena", "Getippter Name übersteht das Antippen einer Kategorie");
+  await act("start");
+  ok(await page.evaluate(() => R.P.join()) === "Anna,Ben,Cleo,Lena", "Getippter Name spielt bei „Los geht’s“ mit");
+  await page.evaluate(() => goHome());
+  ok(await page.inputValue("#nameIn") === "", "Namensfeld danach leer");
+  await act("prm", 0); await act("rename", 0); await page.fill("#dlgIn", "Anna"); await page.click(".dlg .btn.primary");
+  ok(await page.evaluate(() => scores().Anna === 2 && !("Ben" in scores())), "Umbenennen: keine Punkte von früheren Spielern geerbt");
+  await setPlayers(["constructor", "__proto__", "Ben"]);
+  await page.evaluate(() => { store.set("mode", "bomb"); store.remove("scores"); screenHome(); });
+  ok(!(await page.$("table.score")), "Spieler namens „constructor“: kein Punktestand aus dem Nichts");
+  await page.evaluate(() => { startRound(); bombStart(); bombExplode(); R.loser = 2; finishRound(); });
+  ok(await page.evaluate(() => scores()["constructor"] === 1 && scores()["__proto__"] === 1 && !/native code/.test(view.textContent)), "Sondernamen bekommen ganz normal Punkte");
+  await page.evaluate(() => { goHome(); store.set("fontScale", 1.25); applyFontScale(); screenSettings(); });
+  await act("wipe"); await page.click(".dlg .btn.danger");
+  ok(await page.evaluate(() => document.body.style.zoom === ""), "Alles löschen setzt auch die Schriftgröße sofort zurück");
+  await page.evaluate(() => { store.set("schoolPin", "1234"); store.set("school", true); screenSettings(); });
+  await act("schoolOff"); await page.fill("#dlgIn", "9999");
+  ok(await page.isHidden("#pinHelp"), "PIN-Hilfe erst nach einer falschen PIN");
+  await page.click(".dlg .btn.primary");
+  ok(await page.isVisible("#pinHelp") && await page.evaluate(() => school()), "Falsche PIN: Hinweis, Schulmodus bleibt an");
+  for (const [k, v] of [["imp", '{"cats":null}'], ["imp", '{"cats":5}'], ["exp", '{"decks":{}}'], ["pairs", '{"decks":"x"}'], ["post", '{"cats":[1,null]}'], ["scores", '{"Anna":"x"}']]) {
+    await page.evaluate(([a, b]) => { localStorage.clear(); localStorage.setItem("sneakplay.players", '["A","B","C","D","E"]'); localStorage.setItem("sneakplay." + a, b); }, [k, v]);
+    await page.goto(APP);
+    ok(await page.evaluate(() => { for (const m of MODES) { store.set("mode", m); screenHome(); } return !!document.querySelector(".hero"); }), `Beschädigter Eintrag ${k}: App startet trotzdem`);
+  }
+
+  /* ---------- 1.1.1: Kritzel-Post – Uhr, Querformat, kleine Displays ---------- */
+  await fresh();
+  await page.evaluate(() => { localStorage.setItem("sneakplay.world", '"free"'); localStorage.setItem("sneakplay.mode", '"post"'); localStorage.setItem("sneakplay.post", '{"time":45}'); });
+  await setPlayers(["Anna", "Ben", "Cleo"]);
+  await act("start"); await act("postOpen"); await act("ttoggle");
+  ok(await page.evaluate(() => !TIMER.running), "Kritzel-Post: Uhr angehalten");
+  { const q = await page.locator("#postPad").boundingBox(); await page.mouse.move(q.x + 40, q.y + 40); await page.mouse.down(); await page.mouse.move(q.x + 120, q.y + 90, { steps: 5 }); await page.mouse.up(); }
+  ok(await page.evaluate(() => TIMER.running && R.steps[0].strokes.length === 1) && /Pause/.test(await text("#tbtn")), "Weiterzeichnen setzt die Uhr wieder in Gang");
+  for (const [n, w, h, fs] of [["iPad quer", 1180, 820, 1], ["iPad quer, sehr große Schrift", 1180, 820, 1.25], ["iPad mini quer", 1133, 744, 1], ["iPad Pro quer", 1376, 1032, 1.25], ["iPad hoch", 820, 1180, 1.25], ["iPhone SE", 375, 667, 1]]) {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, screen: { width: Math.min(w, h), height: Math.max(w, h) }, locale: "de-DE" });
+    await c.addInitScript(() => { window.__SNEAKPLAY_TEST__ = true; });
+    const p = await c.newPage(); watch(p); await p.goto(APP);
+    await p.evaluate(fs => { for (const [k, v] of Object.entries({ pro: true, world: "free", mode: "post", fontScale: fs, players: ["A", "B", "C"], post: { time: 60 } })) localStorage.setItem("sneakplay." + k, JSON.stringify(v)); }, fs);
+    await p.goto(APP); await p.click('[data-act="start"]'); await p.click('[data-act="postOpen"]');
+    const unten = sel => p.evaluate(s => Math.round(document.querySelector(s).getBoundingClientRect().bottom - innerHeight), sel);
+    ok(await unten("#postDoneBtn") <= 0 && await unten("#postPad") <= 0, `${n}: Papier und „Fertig“ ohne Scrollen sichtbar (${await unten("#postDoneBtn")}/${await unten("#postPad")}px)`);
+    ok(await p.evaluate(() => { const r = document.getElementById("postPad").getBoundingClientRect(); return Math.abs(r.width / r.height - 4 / 3) < 0.03 && r.width >= 190; }), `${n}: Papier unverzerrt`);
+    await p.evaluate(() => { R.steps[0].strokes = [{ c: 0, w: 0, p: [100, 100, 400, 400] }]; PAD.redraw(); }); await p.click("#postDoneBtn"); await p.click('[data-act="postOpen"]');
+    ok(await unten("#postDoneBtn") <= 0 && await unten("#postView") <= 0, `${n}: Raten ohne Scrollen (${await unten("#postDoneBtn")}px)`);
+    await p.fill("#postIn", "Hund"); await p.click("#postDoneBtn");
+    ok(await p.evaluate(() => !view.classList.contains("padwide")), `${n}: danach wieder normale Spalte`);
+    await c.close();
+  }
+
+  /* ---------- 1.1.1: Zu große Sets, Scanner nach „Abbrechen“ ---------- */
+  await fresh();
+  await page.evaluate(() => { store.set("lists", [{ id: "g", name: "Groß", cards: range(300).map(i => ({ w: "Begriff Nummer " + i, f: range(6).map(j => "verboten " + i + j) })) }]); screenShare("g"); });
+  ok(!(await page.$("#qrbox")) && await page.isVisible("text=zu groß für QR-Codes") && await page.isVisible('[data-act="shareText"]'), "Zu großes Set: Hinweis statt unlesbarer QR-Codes");
+  await page.evaluate(() => { goHome(); const cv = document.createElement("canvas"); cv.width = cv.height = 600; const cx = cv.getContext("2d"); const q = qrCanvas(qrParts(encodeSet({ name: "Set", cards: ["A1", "B2", "C3"].map(w => ({ w, f: [] })) }))[0], 500);
+    window.__iv = setInterval(() => { cx.fillStyle = "#fff"; cx.fillRect(0, 0, 600, 600); cx.drawImage(q, 50, 50, 500, 500); }, 50); window.__st = cv.captureStream(20); navigator.mediaDevices.getUserMedia = async () => window.__st; screenScan(); });
+  await page.waitForSelector(".dlg-box", { timeout: 15000 });
+  await page.click(".dlg .btn:not(.primary)");
+  await page.waitForTimeout(300);
+  ok(await page.evaluate(() => window.__st.getTracks().every(x => x.readyState === "live")) && await page.isHidden(".dlg"), "Scanner: nach „Abbrechen“ bleibt die Kamera an");
+  await page.waitForSelector(".dlg-box", { timeout: 15000 });
+  await page.click(".dlg .btn.primary");
+  ok(await page.evaluate(() => lists().some(l => l.name === "Set") && window.__st.getTracks().every(x => x.readyState === "ended")), "Scanner: erneut gelesen, übernommen, Kamera aus");
+  await page.evaluate(() => clearInterval(window.__iv));
+
   ok(errors.length === 0, "Keine Fehler in der Konsole" + (errors.length ? ":\n  " + errors.join("\n  ") : ""));
   await browser.close();
   console.log(fehler ? `\n${fehler} Fehler` : "\nAlles in Ordnung");

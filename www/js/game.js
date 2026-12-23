@@ -33,8 +33,11 @@ function pickFresh(pool, keyOf, used) {
   let fresh = pool.filter(x => !usedSet.has(keyOf(x)));
   if (!fresh.length) {
     const poolKeys = new Set(pool.map(keyOf));
+    const last = list.filter(k => poolKeys.has(k)).pop();
     list = list.filter(k => !poolKeys.has(k));
-    fresh = pool;
+    /* Nicht mit dem Begriff neu beginnen, der gerade erst dran war */
+    fresh = pool.filter(x => keyOf(x) !== last);
+    if (!fresh.length) fresh = pool;
   }
   const item = pick(fresh);
   list.push(keyOf(item));
@@ -180,6 +183,24 @@ function explainPoints(log, penalty) {
 const CARD_MAX = 300, FORBID_MAX = 6;
 function cleanField(s, max) { return cleanText(String(s == null ? "" : s).replace(/[|]/g, "/"), max); }
 
+/* Zahlen in eigenen Karten: Das Komma in 0,75 und der Doppelpunkt in 3:4 oder
+   48 : 2 trennen nichts. Zwei oder mehr Kommas (2,3,5) sind eine Aufzählung.
+   Ohne Lookbehind geschrieben – den kennt Safari erst ab iOS 16.4. */
+const DIGIT = "0-9²³¹⁰⁴-⁹½¼¾⅓⅔⅕⅖⅛";
+function splitList(s, sep) {
+  const KEEP = "\u0001";
+  return s.replace(/\d+(?:,\d+)+/g, m => (m.split(",").length === 2 ? m.replace(",", KEEP) : m))
+    .split(sep).map(x => x.split(KEEP).join(","));
+}
+/* Stelle des Doppelpunkts zwischen Begriff und verbotenen Wörtern, sonst -1 */
+function colonPos(line) {
+  const ratio = new RegExp(`[${DIGIT}]( ?)$`), num = new RegExp(`^( ?)[${DIGIT}]`);
+  for (let i = line.indexOf(":"); i >= 0; i = line.indexOf(":", i + 1)) {
+    const a = ratio.exec(line.slice(0, i)), b = num.exec(line.slice(i + 1));
+    if (!(a && b && a[1] === b[1])) return i;
+  }
+  return -1;
+}
 /* Pro Zeile „Begriff“ oder „Begriff: verboten, verboten, …“.
    Zeilen ohne Doppelpunkt dürfen mehrere Begriffe mit Komma enthalten. */
 function parseCards(text) {
@@ -193,9 +214,9 @@ function parseCards(text) {
     out.push({ w: c, f: fs });
   };
   String(text || "").split(/\r?\n/).forEach(line => {
-    const i = line.indexOf(":");
-    if (i > 0) add(line.slice(0, i), line.slice(i + 1).split(/[,;]/));
-    else line.split(/[,;]/).forEach(w => add(w));
+    const i = colonPos(line);
+    if (i > 0) add(line.slice(0, i), splitList(line.slice(i + 1), /[,;]/));
+    else splitList(line, /[,;]/).forEach(w => add(w));
   });
   return out;
 }
@@ -226,7 +247,7 @@ function decodeSet(text) {
 
 /* Große Sets passen nicht in einen gut lesbaren QR-Code: in Teile zerlegen.
    Jeder Teil: SPQ|kennung|nr|anzahl|daten */
-const QR_PART_BYTES = 560;
+const QR_PART_BYTES = 560, QR_MAX_PARTS = 40;
 function utf8Len(s) { return new TextEncoder().encode(s).length; }
 function qrParts(text) {
   const chunks = [];
@@ -244,7 +265,7 @@ function parseQrPart(s) {
   const m = /^SPQ\|([0-9a-z]{4})\|(\d{1,2})\|(\d{1,2})\|([\s\S]*)$/.exec(String(s || ""));
   if (!m) return null;
   const i = +m[2], n = +m[3];
-  return i >= 1 && n >= 1 && i <= n && n <= 40 ? { id: m[1], i, n, data: m[4] } : null;
+  return i >= 1 && n >= 1 && i <= n && n <= QR_MAX_PARTS ? { id: m[1], i, n, data: m[4] } : null;
 }
 /* Sammler für gescannte Teile; liefert den Gesamttext, sobald alle da sind */
 function partCollector() {

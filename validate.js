@@ -244,6 +244,9 @@ for (let n = 3; n <= 12; n++) {
   ok(seen.size === 20, `pickFresh wiederholt vor Erschöpfung (${seen.size}/20)`);
   const r = G.pickFresh(pool, x => x, usedList);
   ok(pool.includes(r.item) && r.used.length <= 21, "pickFresh beginnt nach Erschöpfung neu");
+  { let u = [], last = null, doppelt = 0; for (let k = 0; k < 3000; k++) { const x = G.pickFresh(["a", "b", "c"], y => y, u); u = x.used; if (x.item === last) doppelt++; last = x.item; }
+    ok(doppelt === 0, `pickFresh: derselbe Begriff direkt zweimal (${doppelt}×)`); }
+  ok(G.pickFresh(["a"], y => y, ["a"]).item === "a", "pickFresh: ein einzelner Begriff bleibt spielbar");
   const many = G.pickManyFresh(pool, x => x, [], 12);
   ok(new Set(many.items).size === 12, "pickManyFresh liefert doppelte Missionen");
   const big = G.pickManyFresh(pool, x => x, pool.slice(0, 15), 12);
@@ -384,6 +387,15 @@ info("Erklär- und Mathe-Decks: je 4 verbotene Wörter, Niveaus, ähnliche Begri
   const c = G.parseCards("Parallelogramm: Viereck, parallel, Seiten, schief, Parallelogramm\nPrimzahl: Teiler;teilbar\nA, B, a\n\n  C  ");
   ok(c.length === 5 && c[0].f.length === 4 && c[1].f.join() === "Teiler,teilbar" && c.map(x => x.w).join() === "Parallelogramm,Primzahl,A,B,C", "parseCards: Begriffe, verbotene Wörter, Doppelte: " + JSON.stringify(c));
   ok(G.parseCards(G.cardsToText(c)).length === 5, "cardsToText ↔ parseCards");
+  /* Zahlen bleiben zusammen, Aufzählungen und Trenner funktionieren weiter */
+  for (const [ein, aus] of [["0,75", "0,75"], ["3:4", "3:4"], ["48 : 2", "48 : 2"], ["12:30 Uhr", "12:30 Uhr"], ["1.000,50 €", "1.000,50 €"], ["¾: 0,75", "¾>0,75"], ["0,5: ½, 50 %", "0,5>½/50 %"],
+    ["3:4: Verhältnis, teilen", "3:4>Verhältnis/teilen"], ["72 : 8: 9", "72 : 8>9"], ["Klasse 7: 3 Stunden", "Klasse 7>3 Stunden"], ["Quadratzahl: 4,9,16", "Quadratzahl>4/9/16"], ["2,3,5,7", "2+3+5+7"], ["Hund,Katze", "Hund+Katze"],
+    ["Primzahl : Teiler, teilbar", "Primzahl>Teiler/teilbar"], ["10⁶ : 10³", "10⁶ : 10³"]]) {
+    const p = G.parseCards(ein), zeig = p.map(x => x.w + (x.f.length ? ">" + x.f.join("/") : "")).join("+");
+    ok(zeig === aus, `parseCards: „${ein}“ → „${zeig}“, erwartet „${aus}“`);
+    const n = G.parseCards(G.cardsToText(p));
+    ok(JSON.stringify(n) === JSON.stringify(p), `parseCards: „${ein}“ übersteht Bearbeiten und Speichern nicht`);
+  }
   const set = { name: "Ünïcödé | Test", cards: Array.from({ length: 120 }, (_, i) => ({ w: "Begriff Nr. " + i + " äöüß😀", f: ["eins", "zwei|drei", "vier"] })) };
   const enc = G.encodeSet(set);
   const dec = G.decodeSet("Hier ist ein Set:\n" + enc + "\n");
@@ -512,7 +524,7 @@ info("Eigene Karten, Text- und QR-Austausch, ähnlicher Begriff, Erklär-Wertung
 {
   /* Grobe Prüfung: ${…} in HTML-Vorlagen muss esc(), names(), eine Zahl,
      ein Symbol oder ein bekannter Baustein sein. */
-  const SAFE = /^(esc\(|nm\b|pop\b|range\(shown\)|subj\.german|x\.e \?|x\.how \?|two \?|jk\.length|next\b|pairsInfo\(|postTools\(|POST_COLORS\.map|full \?|links\.|all \?|shown\b|de\.length|en\.length|BOMB_SRCS|bombSrcs|coach\(|canAct|modeBadge|L\.map|target\b|isPro\(\)|pro \?|paid\.map|platformId\(\)|sch \?|x\.res|sample\b|set\.cards\.length|mathOn|school\(\)|isSchool\(\)|world\(\)|worldSwitch|chips\(|ids\.map|w === |lock\b|T\.|teamMode|extraHtml|max\b|TEAM_COLORS|on\b|deckIcon|general\.map|withSchoolMath|customChips|chip\(|dot\(|levelSeg|playersCard|teamsCard|exScoreboard|awardRows|scoreTable|c\.icon|c\.f|pts|tm\b|sch\b|!!on|disabled|withAbort|MODES\.|fmtTime|b\.|l\b|String\(|act\b|disabledFn|options\.|buttons\.|\[\[|names\(|t\("|i \+ 1|n\b|k \* 90|MODE_ICON|CAT_ICON|R\.icon|a\.icon|i\b|g\b|k\b|s\b|d\b|MAX_|MIN_|LANG|legalUrl|topbar|backbar|langSwitch|seg\(|sw\(|timerCard|modeOptions|catChips|scoreCard|countsLine|head|body|sec|hold\b|one\b|m\b|one === |back\b|R && R.practice|R.practice|first|why|rate|share|l\.words\.length|R\.counts|c\b|v\b|f\b|id\b|o\.|dark|light|i === |k === |R\.|guessers|holders|n \?|st ===|parts|rows|r\.awards|order|L\.length|P\.map|builtIn|a\.who|imps|clue|topic|ready|\(|"|')/;
+  const SAFE = /^(esc\(|nm\b|pop\b|range\(shown\)|subj\.german|x\.e \?|x\.how \?|two \?|jk\.length|next\b|pairsInfo\(|postTools\(|POST_COLORS\.map|full \?|links\.|all \?|shown\b|de\.length|en\.length|BOMB_SRCS|bombSrcs|coach\(|canBuy|canRestore|modeBadge|L\.map|target\b|isPro\(\)|pro \?|paid\.map|platformId\(\)|sch \?|x\.res|sample\b|set\.cards\.length|mathOn|school\(\)|isSchool\(\)|world\(\)|worldSwitch|chips\(|ids\.map|w === |lock\b|T\.|teamMode|extraHtml|max\b|TEAM_COLORS|on\b|deckIcon|general\.map|withSchoolMath|customChips|chip\(|dot\(|levelSeg|playersCard|teamsCard|exScoreboard|awardRows|scoreTable|c\.icon|c\.f|pts|tm\b|sch\b|!!on|disabled|withAbort|MODES\.|fmtTime|b\.|l\b|String\(|act\b|disabledFn|options\.|buttons\.|\[\[|names\(|t\("|i \+ 1|n\b|k \* 90|MODE_ICON|CAT_ICON|R\.icon|a\.icon|i\b|g\b|k\b|s\b|d\b|MAX_|MIN_|LANG|legalUrl|topbar|backbar|langSwitch|seg\(|sw\(|timerCard|modeOptions|catChips|scoreCard|countsLine|head|body|sec|hold\b|one\b|m\b|one === |back\b|R && R.practice|R.practice|first|why|rate|share|l\.words\.length|R\.counts|c\b|v\b|f\b|id\b|o\.|dark|light|i === |k === |R\.|guessers|holders|n \?|st ===|parts|rows|r\.awards|order|L\.length|P\.map|builtIn|a\.who|imps|clue|topic|ready|\(|"|')/;
   const bad = [];
   for (const m of app.matchAll(/\$\{([^}]{0,60})/g)) if (!SAFE.test(m[1].trim())) bad.push(m[1].trim());
   ok(bad.length === 0, "Vorlagen ohne esc(): " + bad.slice(0, 8).join(" | "));

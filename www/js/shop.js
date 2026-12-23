@@ -14,7 +14,7 @@
 const PRODUCT_ID = "de.sneakplay.app.vollversion";
 const TRIALS = 2;
 const FREE_MODES = ["imposter"];
-const shop = { ready: false, price: "", busy: false, error: "", onChange: null };
+const shop = { ready: false, price: "", busy: false, error: "", offline: false, loadingSince: 0, onChange: null };
 
 function shopPlatform(C) { return platformId() === "android" ? C.Platform.GOOGLE_PLAY : C.Platform.APPLE_APPSTORE; }
 function isPro() { return store.get("pro", false) === true; }
@@ -35,35 +35,87 @@ function shopChanged() {
 function setPro() {
   if (isPro()) return;
   store.set("pro", true);
-  shop.busy = false;
+  shop.busy = false; shop.error = "";
   toast(t("pro.unlocked"));
   shopChanged();
+}
+
+/* Preis ist da: erst jetzt lässt sich kaufen */
+function shopLoaded(p) {
+  const price = p && p.pricing && p.pricing.price;
+  if (!price) return;
+  shop.price = price; shop.ready = true; shop.offline = false;
+}
+function shopAdapter() {
+  try {
+    const C = window.CdvPurchase, a = C.store.getAdapter(shopPlatform(C));
+    return a && a.ready ? a : null;
+  } catch (e) { return null; }
 }
 
 function initShop() {
   const C = window.CdvPurchase;
   if (!C || !C.store) return;
-  const st = C.store, plat = shopPlatform(C);
+  const st = C.store, plat = shopPlatform(C), E = C.ErrorCode || {};
   st.register([{ id: PRODUCT_ID, type: C.ProductType.NON_CONSUMABLE, platform: plat }]);
   st.when()
     .productUpdated(p => {
       if (!p || p.id !== PRODUCT_ID) return;
-      shop.price = (p.pricing && p.pricing.price) || shop.price;
+      shopLoaded(p);
       if (p.owned) setPro();
       shopChanged();
     })
     .approved(tr => tr.verify())
     .verified(rc => rc.finish())
     .finished(tr => {
-      if (tr && tr.products && tr.products.some(x => x.id === PRODUCT_ID)) setPro();
-      shop.busy = false; shopChanged();
+      /* Das Plugin meldet hier auch den Kaufbeleg der App selbst – der zählt nicht */
+      if (!tr || !tr.products || !tr.products.some(x => x.id === PRODUCT_ID)) return;
+      shop.busy = false; setPro(); shopChanged();
     });
-  if (st.error) st.error(err => { shop.busy = false; shop.error = (err && err.message) || t("pro.failed"); shopChanged(); });
+  /* Meldungen des Plugins sind technisch und auf Englisch: nie anzeigen.
+     Ladefehler (offline gestartet) stehen nur auf dem Kaufbildschirm, damit
+     mitten im Spiel nichts aufploppt. Ein Abbruch ist kein Fehler. */
+  if (st.error) st.error(err => {
+    const code = err && err.code;
+    if ([E.LOAD, E.SETUP, E.INVALID_PRODUCT_ID].includes(code)) {
+      if (!shop.ready) shop.offline = true;
+      shop.loadingSince = 0;
+      if (shop.onChange) shopChanged();
+      return;
+    }
+    if (!shop.busy) return;
+    shop.busy = false;
+    if (code !== E.PAYMENT_CANCELLED) shop.error = t("pro.failed");
+    shopChanged();
+  });
   Promise.resolve(st.initialize([plat])).then(() => {
-    shop.ready = true;
     if (st.owned && st.owned(PRODUCT_ID)) setPro();
     shopChanged();
-  }).catch(() => { shop.error = t("pro.unavailable"); shopChanged(); });
+  }).catch(() => { shop.offline = true; if (shop.onChange) shopChanged(); });
+  window.addEventListener("online", () => retryShop(true));
+}
+
+/* Preis nachladen, wenn die App ohne Internet gestartet ist.
+   iOS: Das Plugin meldet einen fehlgeschlagenen Abruf nie zurück, initialize()
+   bleibt dann für immer offen und store.update() tut nichts. Deshalb direkt
+   über den Adapter. Android: Das Plugin versucht es selbst in wachsenden
+   Abständen; das Ereignis „online“ löst den nächsten Versuch sofort aus. */
+async function retryShop(now) {
+  const C = window.CdvPurchase;
+  if (!C || !C.store || shop.ready || isPro()) return;
+  if (platformId() === "android") { document.dispatchEvent(new Event("online")); return; }
+  const a = shopAdapter();
+  /* Ein laufender Abruf bekommt 15 Sekunden – außer das Internet ist gerade erst da */
+  if (!a || !a.loadProducts || (!now && Date.now() - shop.loadingSince < 15000)) return;
+  shop.loadingSince = Date.now();
+  try {
+    const list = await a.loadProducts([{ id: PRODUCT_ID, type: C.ProductType.NON_CONSUMABLE, platform: shopPlatform(C) }]);
+    shop.loadingSince = 0;
+    shopLoaded((list || []).find(x => x && x.id === PRODUCT_ID));
+    if (a.loadReceipts) await a.loadReceipts();
+    if (C.store.owned && C.store.owned(PRODUCT_ID)) setPro();
+  } catch (e) { shop.loadingSince = 0; }
+  shopChanged();
 }
 
 function buyPro() {
@@ -74,10 +126,17 @@ function buyPro() {
   if (!offer) { shop.error = t("pro.unavailable"); shopChanged(); return; }
   shop.busy = true; shop.error = ""; shopChanged();
   Promise.resolve(offer.order()).then(err => {
-    if (!err) return;                     // Erfolg meldet .finished()
+    if (!err) {
+      /* Erfolg meldet .finished(). Muss erst jemand zustimmen (z. B. die
+         Eltern), bleibt der Kauf offen – dann nicht endlos warten lassen. */
+      const open = (C.store.localTransactions || []).some(x => x.state === "pending" && x.products.some(y => y.id === PRODUCT_ID));
+      if (open && !isPro()) { shop.busy = false; shop.error = t("pro.pending"); shopChanged(); return; }
+      setTimeout(() => { if (shop.busy) { shop.busy = false; shopChanged(); } }, 20000);
+      return;
+    }
     shop.busy = false;
     const cancelled = C.ErrorCode && err.code === C.ErrorCode.PAYMENT_CANCELLED;
-    if (!cancelled) shop.error = err.message || t("pro.failed");
+    if (!cancelled) shop.error = t("pro.failed");
     shopChanged();
   }).catch(() => { shop.busy = false; shop.error = t("pro.failed"); shopChanged(); });
 }
@@ -85,12 +144,15 @@ function buyPro() {
 function restorePro() {
   const C = window.CdvPurchase;
   if (!C || !C.store) { shop.error = t("pro.appOnly"); shopChanged(); return; }
+  if (shop.busy) return;
   shop.busy = true; shop.error = ""; shopChanged();
-  Promise.resolve(C.store.restorePurchases()).then(() => {
+  Promise.resolve(C.store.restorePurchases()).then(err => {
     shop.busy = false;
-    if (C.store.owned(PRODUCT_ID)) setPro(); else shop.error = t("pro.restoreNone");
+    const cancelled = err && C.ErrorCode && err.code === C.ErrorCode.PAYMENT_CANCELLED;
+    if (C.store.owned(PRODUCT_ID)) setPro();
+    else if (!cancelled) shop.error = err || !shopAdapter() ? t("pro.noNet") : t("pro.restoreNone");
     shopChanged();
-  }).catch(() => { shop.busy = false; shop.error = t("pro.failed"); shopChanged(); });
+  }).catch(() => { shop.busy = false; shop.error = t("pro.noNet"); shopChanged(); });
 }
 
 /* Vor jedem Rundenstart. Gratis-Modus oder Vollversion: sofort weiter.
@@ -106,12 +168,15 @@ function requirePro(m, go) {
 }
 
 /* Bildschirm „Vollversion“ */
+let payTimer = 0;
 function screenPaywall(reasonMode) {
+  if (!shop.busy) shop.error = "";
   const paint = () => {
     const pro = isPro(), sch = school(), app = inApp();
     const paid = MODES.filter(m => !isFreeMode(m));
     const buyLabel = !app ? t("pro.buyFor", { price: t("pro.price") }) : shop.price ? t("pro.buyFor", { price: shop.price }) : t("pro.loading");
-    const canAct = app && shop.ready && !shop.busy;
+    const canBuy = app && shop.ready && !shop.busy, canRestore = app && !shop.busy;
+    const note = shop.error || (pro ? "" : !app ? t("pro.appOnly") : !shop.ready && shop.offline ? t("pro.offline") : "");
     show(`${backbar(t("pro.title"))}
       <div class="center pop"><div class="e-big">⭐</div><div class="big-h">${esc(t("pro.title"))}</div><p class="muted">${esc(t("pro.subtitle"))}</p></div>
       ${pro ? `<p class="badge center-block">✓ ${esc(t("pro.active"))}</p>` : reasonMode ? `<p class="notice">${esc(t("pro.reason", { mode: t("mode." + reasonMode), m: TRIALS }))}</p>` : ""}
@@ -123,9 +188,9 @@ function screenPaywall(reasonMode) {
         ${platformId() === "android" ? "" : `<li>✓ ${esc(t("pro.fact.family"))}</li>`}
       </ul>
       ${pro ? "" : sch ? `<p class="notice">${esc(t("pro.schoolHint"))}</p>` : `
-        <button type="button" class="btn primary big" id="buyBtn"${canAct ? "" : " disabled"}>${esc(buyLabel)}</button>
-        <button type="button" class="btn wide" id="restoreBtn"${canAct ? "" : " disabled"}>${esc(t("pro.restore"))}</button>`}
-      <p class="msg" role="status" style="margin-top:10px">${esc(shop.error || (!app && !pro ? t("pro.appOnly") : ""))}</p>
+        <button type="button" class="btn primary big" id="buyBtn"${canBuy ? "" : " disabled"}>${esc(buyLabel)}</button>
+        <button type="button" class="btn wide" id="restoreBtn"${canRestore ? "" : " disabled"}>${esc(t("pro.restore"))}</button>`}
+      <p class="msg" role="status" style="margin-top:10px">${esc(note)}</p>
       <p class="muted small center">${esc(t("pro.fine"))}</p>`, { name: "paywall", keepScroll: true });
     const b = document.getElementById("buyBtn"), r = document.getElementById("restoreBtn");
     if (b) b.onclick = buyPro;
@@ -135,6 +200,10 @@ function screenPaywall(reasonMode) {
   };
   window.scrollTo(0, 0);
   paint();
+  /* Solange der Preis fehlt, weiter versuchen */
+  clearInterval(payTimer);
+  retryShop();
+  payTimer = setInterval(() => { if (current.name !== "paywall" || shop.ready) clearInterval(payTimer); else retryShop(); }, 5000);
 }
 
 /* Kurzer Hinweis auf der Modus-Karte der Startseite */

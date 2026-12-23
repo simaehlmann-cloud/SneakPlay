@@ -286,3 +286,13 @@ Musik als `…-musik.mp4`. Reihenfolge der Store-Bilder: 1 Start, 2 Aufdecken,
 7 Missionen, 8 Wort-Bombe, 9 Auszeichnungen, 10 QR-Code (Play: nur 1–8).
 YouTube-Werbevideo: `youtube-sneakplay-de-musik.mp4` (1920 × 1080, 60,6 s) mit
 englischen Untertiteln `youtube-sneakplay-en.srt` und `youtube-thumbnail.png`.
+
+## Neu in Version 1.1.1
+
+**Deutsch**
+
+Kritzel-Post nutzt auf dem Tablet im Querformat jetzt den ganzen Bildschirm. Eigene Karten verstehen Zahlen wie 0,75 und 3:4. Der Kauf der Vollversion klappt auch, wenn die App ohne Internet gestartet wurde. Dazu viele kleine Verbesserungen.
+
+**English**
+
+Doodle Post now uses the whole screen on tablets in landscape. Your own cards understand numbers such as 0.75 and 3:4. Buying the full version also works if the app was started offline. Plus many small improvements.

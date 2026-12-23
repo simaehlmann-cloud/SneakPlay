@@ -397,8 +397,8 @@ const PAIRS_RAW = {
     mp_fractions: ["Bruch, Dezimalzahl, Prozent", null],
     mp_terms: ["Aufgabe & Ergebnis", null],
     mp_geo: ["Formen & Eigenschaften", ["Quadrat|4 gleich lange Seiten und 4 rechte Winkel|1", "Rechteck|4 rechte Winkel, nicht alle Seiten gleich lang|1",
-      "Dreieck|3 Ecken|1", "Sechseck|6 Ecken|1", "Kreis|Alle Punkte gleich weit vom Mittelpunkt|1", "Würfel|6 gleich große Quadrate|1",
-      "Quader|6 Rechtecke, nicht alle gleich|1", "Kugel|Keine Ecke und keine Kante|1", "Rechter Winkel|Genau 90°|1", "Spitzer Winkel|Kleiner als 90°|1",
+      "Dreieck|3 Ecken|1", "Sechseck|6 Ecken|1", "Kreis|Ebene Figur mit Mittelpunkt und Radius|1", "Würfel|6 gleich große Quadrate|1",
+      "Quader|6 Rechtecke, nicht alle gleich|1", "Kugel|Körper ohne Ecken und ohne Kanten|1", "Rechter Winkel|Genau 90°|1", "Spitzer Winkel|Kleiner als 90°|1",
       "Stumpfer Winkel|Zwischen 90° und 180°|2", "Zylinder|Im Netz: 2 Kreise und ein Rechteck|2", "Kegel|Eine Spitze und ein Kreis als Grundfläche|2",
       "Quadratische Pyramide|5 Ecken und 8 Kanten|2", "Trapez|Genau ein Paar paralleler Seiten|2", "Gestreckter Winkel|Genau 180°|3", "Raute|4 gleich lange Seiten, aber keine rechten Winkel|3"]],
     mp_opposites: ["Gegensätze", ["groß|klein|1", "hell|dunkel|1", "laut|leise|1", "schnell|langsam|1", "heiß|kalt|1", "oben|unten|1", "voll|leer|1",
@@ -428,8 +428,8 @@ const PAIRS_RAW = {
     mp_fractions: ["Fraction, decimal, percent", null],
     mp_terms: ["Sum & answer", null],
     mp_geo: ["Shapes & properties", ["Square|4 equal sides and 4 right angles|1", "Rectangle|4 right angles, not all sides equal|1",
-      "Triangle|3 corners|1", "Hexagon|6 corners|1", "Circle|Every point the same distance from the centre|1", "Cube|6 equal squares|1",
-      "Cuboid|6 rectangles, not all the same|1", "Sphere|No corners and no edges|1", "Right angle|Exactly 90°|1", "Acute angle|Less than 90°|1",
+      "Triangle|3 corners|1", "Hexagon|6 corners|1", "Circle|Flat shape with a centre and a radius|1", "Cube|6 equal squares|1",
+      "Cuboid|6 rectangles, not all the same|1", "Sphere|Solid with no corners and no edges|1", "Right angle|Exactly 90°|1", "Acute angle|Less than 90°|1",
       "Obtuse angle|Between 90° and 180°|2", "Cylinder|Net: 2 circles and a rectangle|2", "Cone|One apex and a circular base|2",
       "Square-based pyramid|5 vertices and 8 edges|2", "Trapezium|Exactly one pair of parallel sides|2", "Straight angle|Exactly 180°|3", "Rhombus|4 equal sides but no right angles|3"]]
   }

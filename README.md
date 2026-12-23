@@ -9,7 +9,7 @@ Reine App (Cordova) für beide Handy-Plattformen, Deutsch und Englisch –
 offline, ohne Server, ohne Konto, ohne Werbung, ohne Tracking. Aufbau und
 Workflows folgen MatheSnack.
 
-Version 1.1.0 · versionCode 10100 · iOS-Build 10100 · Kennung `de.sneakplay.app`
+Version 1.1.1 · versionCode 10101 · iOS-Build 10101 · Kennung `de.sneakplay.app`
 
 **Gratis und Vollversion:** Hochstapler ist dauerhaft gratis (alle
 Kategorien, auch Schule/Mathe), ebenso eigene Karten, QR-Austausch, Teams
